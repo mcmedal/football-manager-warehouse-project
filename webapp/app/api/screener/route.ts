@@ -12,6 +12,7 @@ export interface ScreenerFilter {
 
 // Outfield Whitelist
 const OUTFIELD_FIELDS: Record<string, string> = {
+  player_key: 's.player_key',
   player_name: 's.player_name',
   position: 's.position',
   club_name: 's.club_name',
@@ -88,6 +89,7 @@ const OUTFIELD_FIELDS: Record<string, string> = {
 
 // Goalkeeper Whitelist
 const GK_FIELDS: Record<string, string> = {
+  player_key: 's.player_key',
   player_name: 's.player_name',
   position: 's.position',
   club_name: 's.club_name',
@@ -158,12 +160,29 @@ export async function POST(request: NextRequest) {
 
     const filters: ScreenerFilter[] = Array.isArray(body.filters) ? body.filters : [];
     const search: string = body.search || '';
+    const playerKeys: number[] | undefined = Array.isArray(body.playerKeys)
+      ? body.playerKeys.map((k: unknown) => Number(k)).filter((k: number) => Number.isFinite(k) && k > 0)
+      : undefined;
     const sortByParam: string = body.sortBy || (isGK ? 'xGoals_prevented_per90' : 'npxg_plus_xa_per90');
     const sortOrderParam: string = (body.sortOrder || 'DESC').toUpperCase();
     const sortOrder = sortOrderParam === 'ASC' ? 'ASC' : 'DESC';
     const page: number = Math.max(1, parseInt(body.page || '1', 10));
     const pageSize: number = Math.min(100, Math.max(10, parseInt(body.pageSize || '30', 10)));
     const offset = (page - 1) * pageSize;
+
+    // Short-circuit when filtering strictly to an empty shortlist
+    if (Array.isArray(body.playerKeys) && (!playerKeys || playerKeys.length === 0)) {
+      return NextResponse.json({
+        targetType,
+        players: [],
+        pagination: {
+          page: 1,
+          pageSize,
+          total: 0,
+          totalPages: 1,
+        },
+      });
+    }
 
     const sortColumn = allowedFields[sortByParam] || (isGK ? 's.xGoals_prevented_per90' : 's.npxg_plus_xa_per90');
 
@@ -172,6 +191,15 @@ export async function POST(request: NextRequest) {
       offset,
       pageSize,
     };
+
+    if (playerKeys && playerKeys.length > 0) {
+      const keyPlaceholders = playerKeys.map((k, idx) => {
+        const paramName = `pk_${idx}`;
+        sqlParams[paramName] = k;
+        return `@${paramName}`;
+      });
+      sqlConditions.push(`s.player_key IN (${keyPlaceholders.join(', ')})`);
+    }
 
     if (search.trim()) {
       sqlConditions.push('(s.player_name LIKE @search OR s.club_name LIKE @search)');

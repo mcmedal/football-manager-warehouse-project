@@ -18,8 +18,10 @@ import {
   ArrowDown,
   Shield,
   Award,
+  Star,
 } from 'lucide-react';
 import { ScreenerFilter } from '@/app/api/screener/route';
+import { useShortlist } from '@/lib/shortlist';
 
 interface PlayerRow {
   player_key: number;
@@ -484,6 +486,8 @@ function ScreenerContent() {
   const [totalCount, setTotalCount] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(true);
+  const [onlyShortlisted, setOnlyShortlisted] = useState<boolean>(false);
+  const { shortlist, toggle: toggleShortlist, isShortlisted } = useShortlist();
 
   // Synchronize when URL searchParams update
   useEffect(() => {
@@ -600,6 +604,7 @@ function ScreenerContent() {
           targetType,
           filters: effectiveFilters,
           search,
+          playerKeys: onlyShortlisted ? shortlist.map((s) => s.player_key) : undefined,
           sortBy,
           sortOrder,
           page,
@@ -625,7 +630,7 @@ function ScreenerContent() {
       fetchScreenedPlayers();
     }, 200);
     return () => clearTimeout(timer);
-  }, [targetType, activeFilters, selectedPosition, selectedCoef, selectedFreshness, search, sortBy, sortOrder, page, pageSize]);
+  }, [targetType, activeFilters, selectedPosition, selectedCoef, selectedFreshness, onlyShortlisted, shortlist.length, search, sortBy, sortOrder, page, pageSize]);
 
   // Handle Target Type Switch (Outfield vs Goalkeeper)
   const handleSwitchTargetType = (type: 'outfield' | 'goalkeeper') => {
@@ -1252,6 +1257,33 @@ function ScreenerContent() {
           </select>
           <ChevronDown size={12} style={{ position: 'absolute', right: '0.65rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: selectedFreshness !== 'ALL' ? '#fbbf24' : 'var(--text-dim)' }} />
         </div>
+
+        {/* In Shortlist Filter Chip */}
+        <button
+          type="button"
+          onClick={() => {
+            setOnlyShortlisted((prev) => !prev);
+            setPage(1);
+          }}
+          title="Filter table to players saved in your Shortlist"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            background: onlyShortlisted ? 'rgba(245, 158, 11, 0.18)' : 'rgba(255, 255, 255, 0.05)',
+            border: onlyShortlisted ? '1px solid #f59e0b' : '1px solid rgba(255, 255, 255, 0.12)',
+            borderRadius: '9999px',
+            padding: '0.35rem 0.8rem',
+            color: onlyShortlisted ? '#f59e0b' : 'var(--text-muted)',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <Star size={12} fill={onlyShortlisted ? '#f59e0b' : 'none'} color={onlyShortlisted ? '#f59e0b' : 'currentColor'} />
+          <span>In Shortlist{shortlist.length > 0 ? ` (${shortlist.length})` : ''}</span>
+        </button>
 
         {/* ACTIVE FILTER PILLS */}
         {activeFilters.map((f, idx) => (
@@ -1883,7 +1915,7 @@ function ScreenerContent() {
                 </>
               )}
 
-              <th style={{ textAlign: 'center', width: '80px' }}>Action</th>
+              <th style={{ textAlign: 'center', width: '120px' }}>Action</th>
             </tr>
           </thead>
           <tbody>
@@ -2295,13 +2327,58 @@ function ScreenerContent() {
                   )}
 
                   <td style={{ textAlign: 'center' }}>
-                    <Link
-                      href={`/player/${p.player_key}`}
-                      className="btn-primary"
-                      style={{ padding: '0.25rem 0.55rem', fontSize: '0.72rem' }}
-                    >
-                      Dossier
-                    </Link>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const primaryVal = isGK
+                            ? p.xGoals_prevented_per90 !== undefined
+                              ? `xGP/90: ${p.xGoals_prevented_per90.toFixed(2)}`
+                              : undefined
+                            : p.npxg_plus_xa_per90 !== undefined
+                            ? `NP-xGI/90: ${p.npxg_plus_xa_per90.toFixed(2)}`
+                            : undefined;
+                          toggleShortlist({
+                            player_key: p.player_key,
+                            player_name: p.player_name,
+                            position: p.position,
+                            club_name: p.club_name,
+                            league: p.league,
+                            age: p.age,
+                            minutes_played: p.minutes_played,
+                            transfer_value_m: p.transfer_value_m ?? undefined,
+                            wage_per_week_k: p.wage_per_week_k ?? undefined,
+                            primary_stat: primaryVal,
+                            added_at: new Date().toISOString(),
+                          });
+                        }}
+                        title={isShortlisted(p.player_key) ? 'Remove from Shortlist' : 'Add to Shortlist'}
+                        style={{
+                          padding: '0.28rem 0.42rem',
+                          borderRadius: '6px',
+                          border: isShortlisted(p.player_key)
+                            ? '1px solid rgba(245, 158, 11, 0.55)'
+                            : '1px solid rgba(255, 255, 255, 0.12)',
+                          background: isShortlisted(p.player_key)
+                            ? 'rgba(245, 158, 11, 0.16)'
+                            : 'rgba(255, 255, 255, 0.04)',
+                          color: isShortlisted(p.player_key) ? '#f59e0b' : 'var(--text-muted)',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Star size={13} fill={isShortlisted(p.player_key) ? '#f59e0b' : 'none'} />
+                      </button>
+                      <Link
+                        href={`/player/${p.player_key}`}
+                        className="btn-primary"
+                        style={{ padding: '0.25rem 0.55rem', fontSize: '0.72rem' }}
+                      >
+                        Dossier
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))

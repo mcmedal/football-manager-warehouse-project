@@ -17,7 +17,9 @@ import {
   ChevronLeft,
   ChevronRight,
   BookOpen,
+  Star,
 } from 'lucide-react';
+import { useShortlist } from '@/lib/shortlist';
 
 interface PlayerRow {
   player_key: number;
@@ -77,6 +79,7 @@ const getSortLabel = (key: string) => {
 export default function ScoutingHub() {
   const [players, setPlayers] = useState<PlayerRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const { toggle: toggleShortlist, isShortlisted } = useShortlist();
 
   // Filters
   const [search, setSearch] = useState('');
@@ -592,6 +595,45 @@ export default function ScoutingHub() {
                   </td>
                   <td style={{ textAlign: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleShortlist({
+                            player_key: p.player_key,
+                            player_name: p.player_name,
+                            position: p.position,
+                            club_name: p.club_name,
+                            league: p.league,
+                            age: p.age,
+                            minutes_played: p.minutes_played,
+                            transfer_value_m: p.transfer_value_m ?? undefined,
+                            wage_per_week_k: p.wage_per_week_k ?? undefined,
+                            primary_stat:
+                              p.npxg_plus_xa_per90 !== undefined && p.npxg_plus_xa_per90 !== null
+                                ? `NP-xGI/90: ${p.npxg_plus_xa_per90.toFixed(2)}`
+                                : undefined,
+                            added_at: new Date().toISOString(),
+                          })
+                        }
+                        title={isShortlisted(p.player_key) ? 'Remove from Shortlist' : 'Add to Shortlist'}
+                        style={{
+                          padding: '0.35rem 0.45rem',
+                          borderRadius: '6px',
+                          border: isShortlisted(p.player_key)
+                            ? '1px solid rgba(245, 158, 11, 0.55)'
+                            : '1px solid rgba(255, 255, 255, 0.12)',
+                          background: isShortlisted(p.player_key)
+                            ? 'rgba(245, 158, 11, 0.16)'
+                            : 'rgba(255, 255, 255, 0.04)',
+                          color: isShortlisted(p.player_key) ? '#f59e0b' : 'var(--text-muted)',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Star size={14} fill={isShortlisted(p.player_key) ? '#f59e0b' : 'none'} />
+                      </button>
                       <Link
                         href={`/player/${p.player_key}`}
                         className="btn-primary"

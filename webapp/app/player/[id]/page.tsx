@@ -21,10 +21,12 @@ import {
   Sliders,
   Activity,
   AlertTriangle,
+  Star,
 } from 'lucide-react';
 import PizzaRadarChart, { RadarSlice } from '@/components/PizzaRadarChart';
 import PercentileTable from '@/components/PercentileTable';
 import SimilarPlayersWidget, { SimilarPlayer } from '@/components/SimilarPlayersWidget';
+import { useShortlist } from '@/lib/shortlist';
 
 export interface PlayerHistoryRecord {
   season: string;
@@ -707,6 +709,7 @@ function PlayerDetailContent({ params }: { params: Promise<{ id: string }> }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAdjusted, setIsAdjusted] = useState<boolean>(true);
+  const { toggle: toggleShortlist, isShortlisted } = useShortlist();
 
   useEffect(() => {
     async function loadPlayerData() {
@@ -1007,7 +1010,46 @@ function PlayerDetailContent({ params }: { params: Promise<{ id: string }> }) {
           <span>Back to Scouting Hub</span>
         </Link>
 
-        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => {
+              const primaryStat = isGK
+                ? stats?.xGoals_prevented_per90 !== undefined
+                  ? `xGP/90: ${Number(stats.xGoals_prevented_per90).toFixed(2)}`
+                  : undefined
+                : stats?.npxg_plus_xa_per90 !== undefined
+                ? `NP-xGI/90: ${Number(stats.npxg_plus_xa_per90).toFixed(2)}`
+                : undefined;
+              toggleShortlist({
+                player_key: player.player_key,
+                player_name: player.player_name,
+                position: player.position,
+                club_name: player.club_name,
+                league: player.league,
+                age: player.age,
+                minutes_played: Number(stats?.minutes_played || 0),
+                transfer_value_m: player.transfer_value_m ?? undefined,
+                wage_per_week_k: player.wage_per_week_k ?? undefined,
+                primary_stat: primaryStat,
+                added_at: new Date().toISOString(),
+              });
+            }}
+            className="btn-secondary"
+            style={{
+              fontSize: '0.8rem',
+              padding: '0.45rem 0.85rem',
+              cursor: 'pointer',
+              borderColor: isShortlisted(player.player_key) ? '#f59e0b' : undefined,
+              background: isShortlisted(player.player_key) ? 'rgba(245, 158, 11, 0.16)' : undefined,
+              color: isShortlisted(player.player_key) ? '#f59e0b' : undefined,
+            }}
+            title={isShortlisted(player.player_key) ? 'Remove player from your scouting shortlist' : 'Add player to your scouting shortlist'}
+          >
+            <Star size={15} fill={isShortlisted(player.player_key) ? '#f59e0b' : 'none'} />
+            <span>{isShortlisted(player.player_key) ? 'Shortlisted' : 'Add to Shortlist'}</span>
+          </button>
+
           <button
             onClick={() => window.print()}
             className="btn-secondary"

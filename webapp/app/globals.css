@@ -230,7 +230,8 @@ button {
 }
 
 /* Glass Cards */
-.glass-card {
+.glass-card,
+.card {
   background: var(--bg-card);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -241,8 +242,13 @@ button {
   transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
-.glass-card:hover {
+.glass-card:hover,
+.card:hover {
   border-color: var(--border-highlight);
+}
+
+.container {
+  width: 100%;
 }
 
 /* Badge System */

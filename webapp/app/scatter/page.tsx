@@ -241,7 +241,7 @@ export default function ScatterPage() {
   const [hoveredPlayer, setHoveredPlayer] = useState<ScatterPlayer | null>(null);
   const [selectedPlayer, setSelectedPlayer] = useState<ScatterPlayer | null>(null);
 
-  const { shortlist, toggle: toggleShortlist, isShortlisted } = useShortlist();
+  const { toggle: toggleShortlist, isShortlisted } = useShortlist();
 
   // Debounce minMinutes so range slider interaction feels instant and doesn't overwhelm the backend
   useEffect(() => {
@@ -1094,6 +1094,7 @@ export default function ScatterPage() {
                       p.player_name.toLowerCase().includes(searchPlayer.toLowerCase().trim());
                     const isHovered = hoveredPlayer?.player_key === p.player_key;
                     const isSelected = selectedPlayer?.player_key === p.player_key;
+                    const isShort = isShortlisted(p.player_key);
                     const isStale = p.data_freshness === 'Stale' || p.is_stats_stale === 1;
                     const isNew = p.data_freshness === 'New';
 
@@ -1145,6 +1146,19 @@ export default function ScatterPage() {
                             stroke="#10b981"
                             strokeWidth="1.5"
                             strokeOpacity="0.6"
+                          />
+                        )}
+
+                        {/* Shortlisted outer gold ring */}
+                        {isShort && !isSelected && (
+                          <circle
+                            cx={cx}
+                            cy={cy}
+                            r={radius + 3.5}
+                            fill="none"
+                            stroke="#f59e0b"
+                            strokeWidth="1.8"
+                            strokeOpacity="0.9"
                           />
                         )}
 

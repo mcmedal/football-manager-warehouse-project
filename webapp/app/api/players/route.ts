@@ -31,12 +31,18 @@ export async function GET(request: NextRequest) {
       minutes_played: 's.minutes_played',
       transfer_value_m: 's.transfer_value_m',
       wage_per_week_k: 's.wage_per_week_k',
+      goals_per90: 's.goals_per90',
+      assists_per90: 's.assists_per90',
       npxg_plus_xa_per90: 's.npxg_plus_xa_per90',
+      npxg_plus_xa_per90_adj: 's.npxg_plus_xa_per90_adj',
       non_penalty_xGoals_per90: 's.non_penalty_xGoals_per90',
       xAssits_per90: 's.xAssits_per90',
+      xAssists_per90: 's.xAssists_per90',
       progressive_passes_per90: 's.progressive_passes_per90',
       defensive_actions_per90: 's.defensive_actions_per90',
       cost_per_xgi: 's.cost_per_xgi',
+      xgi_per_cost_m: 's.xgi_per_cost_m',
+      value_gap: 's.value_gap',
     };
 
     const sortColumn = allowedSortColumns[sortByParam] || 's.npxg_plus_xa_per90';
@@ -107,14 +113,23 @@ export async function GET(request: NextRequest) {
         s.saves_percentage AS assists_per90,
         s.xGoals_prevented_per90 AS non_penalty_xGoals_per90,
         s.shot_stopping_delta AS xAssits_per90,
+        s.shot_stopping_delta AS xAssists_per90,
         s.xGoals_prevented_per90 AS npxg_plus_xa_per90,
+        s.xGoals_prevented_per90 AS npxg_plus_xa_per90_adj,
         s.sweeper_index AS progressive_passes_per90,
         s.pass_accuracy,
         s.hold_rate_pct AS defensive_actions_per90,
-        NULL AS cost_per_xgi
+        NULL AS cost_per_xgi,
+        NULL AS xgi_per_cost_m,
+        s.value_gap,
+        s.contracted
       FROM gold.mart_gk_scouting_summary s
       ${whereClause}
-      ORDER BY ${sortByParam === 'npxg_plus_xa_per90' ? 's.xGoals_prevented_per90' : sortColumn} ${sortOrder}
+      ORDER BY ${
+        ['player_name', 'age', 'minutes_played', 'transfer_value_m', 'wage_per_week_k', 'value_gap'].includes(sortByParam)
+          ? sortColumn
+          : 's.xGoals_prevented_per90'
+      } ${sortOrder}
       OFFSET @offset ROWS
       FETCH NEXT @pageSize ROWS ONLY
       `
@@ -136,11 +151,16 @@ export async function GET(request: NextRequest) {
         s.assists_per90,
         s.non_penalty_xGoals_per90,
         s.xAssits_per90,
+        s.xAssists_per90,
         s.npxg_plus_xa_per90,
+        s.npxg_plus_xa_per90_adj,
         s.progressive_passes_per90,
         s.pass_accuracy,
         s.defensive_actions_per90,
-        s.cost_per_xgi
+        s.cost_per_xgi,
+        s.xgi_per_cost_m,
+        s.value_gap,
+        s.contracted
       FROM gold.mart_outfield_scouting_summary s
       ${whereClause}
       ORDER BY ${sortColumn} ${sortOrder}

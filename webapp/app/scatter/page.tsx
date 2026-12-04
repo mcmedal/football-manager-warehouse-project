@@ -34,6 +34,7 @@ interface ScatterPlayer {
   league_difficulty_coef?: number;
   age: number;
   minutes_played: number;
+  contracted?: string | null;
   transfer_value_m: number | null;
   wage_per_week_k: number | null;
   value_gap: number | null;
@@ -65,24 +66,32 @@ const OUTFIELD_METRIC_OPTIONS = [
     { value: 'goals_per90', label: 'Goals / 90' },
     { value: 'xGoals_per90', label: 'Expected Goals (xG) / 90' },
     { value: 'non_penalty_xGoals_per90', label: 'Non-Penalty xG / 90' },
-    { value: 'goals_minus_xg_per90', label: 'Goals - xG / 90 (Finishing Delta)' },
-    { value: 'finishing_overperf_shrunk', label: 'Shrunk Finishing Overperf' },
+    { value: 'goals_minus_xg_per90', label: 'Goals - xG / 90 (Shrunk Delta)' },
+    { value: 'goal_threat_share', label: 'Goal Threat Share %' },
     { value: 'shots_per90', label: 'Shots / 90' },
+    { value: 'xGoals_per_shot', label: 'xG / Shot (Incl. Penalties)' },
+    { value: 'npxg_per_shot', label: 'NP-xG / Shot (Shot Quality)' },
     { value: 'shot_on_target_rate', label: 'Shot on Target %' },
     { value: 'conversion_rate', label: 'Shot Conversion %' },
-    { value: 'npxg_per_shot', label: 'NP-xG / Shot (Shot Quality)' },
     { value: 'box_presence_proxy', label: 'Box Presence Proxy' },
+    { value: 'shots_outside_box_ratio', label: 'Shots Outside Box %' },
     { value: 'long_range_goal_share', label: 'Long Range Goal Share %' },
     { value: 'goals_per90_adj', label: 'League-Adj Goals / 90' },
+    { value: 'xGoals_per90_adj', label: 'League-Adj xG / 90' },
     { value: 'non_penalty_xGoals_per90_adj', label: 'League-Adj NP-xG / 90' },
   ]},
   { group: 'Creation & Passing', options: [
     { value: 'assists_per90', label: 'Assists / 90' },
     { value: 'xAssists_per90', label: 'Expected Assists (xA) / 90' },
+    { value: 'xAssists_per90_adj', label: 'League-Adj xA / 90' },
     { value: 'npxg_plus_xa_per90', label: 'NP-xG + xA / 90' },
     { value: 'npxg_plus_xa_per90_adj', label: 'League-Adj NP-xGI / 90' },
+    { value: 'assist_luck_shrunk', label: 'Assist Luck (Shrunk A - xA)' },
     { value: 'chances_created_per90', label: 'Chances Created / 90' },
     { value: 'open_play_key_passes_per90', label: 'Open-Play Key Passes / 90' },
+    { value: 'chance_creation_per_pass_pct', label: 'Chance Creation per Pass %' },
+    { value: 'xa_per_op_kp', label: 'xA per Open-Play Key Pass' },
+    { value: 'assists_per_op_kp', label: 'Assists per Open-Play Key Pass' },
     { value: 'progressive_passes_per90', label: 'Progressive Passes / 90' },
     { value: 'progressive_actions_per90', label: 'Total Progressive Actions / 90' },
     { value: 'completed_passes_per90', label: 'Completed Passes / 90' },
@@ -91,35 +100,39 @@ const OUTFIELD_METRIC_OPTIONS = [
     { value: 'completed_crosses_per90', label: 'Completed Crosses / 90' },
     { value: 'cross_accuracy', label: 'Cross Accuracy %' },
     { value: 'crosses_attempted_per90', label: 'Crosses Attempted / 90' },
-    { value: 'crosses_share_of_creation', label: 'Cross Share of Creation' },
-    { value: 'assist_luck_shrunk', label: 'Shrunk Assist Luck' },
+    { value: 'open_play_crosses_attempted_per90', label: 'OP Crosses Attempted / 90' },
+    { value: 'open_play_cross_accuracy', label: 'OP Cross Accuracy %' },
+    { value: 'open_play_completed_crosses_per90', label: 'OP Completed Crosses / 90' },
+    { value: 'crosses_share_of_creation', label: 'Cross Share of Creation %' },
   ]},
   { group: 'Progression & Ball Retention', options: [
     { value: 'dribbles_made_per90', label: 'Dribbles Completed / 90' },
+    { value: 'prog_rate_per_pass', label: 'Progression Rate per Pass %' },
+    { value: 'progressive_share_of_actions', label: 'Progressive Share of Actions %' },
     { value: 'turnover_rate', label: 'Turnover Rate %' },
     { value: 'net_ball_security', label: 'Net Ball Security' },
     { value: 'possession_won_per90', label: 'Possession Won (Recoveries) / 90' },
     { value: 'possession_lost_per90', label: 'Possession Lost (Turnovers) / 90' },
     { value: 'possession_differential', label: 'Net Possession Differential / 90' },
-    { value: 'prog_rate_per_pass', label: 'Progression Rate per Pass' },
   ]},
   { group: 'Defending & Pressing', options: [
     { value: 'defensive_actions_per90', label: 'Total Defensive Actions / 90' },
     { value: 'non_clearance_def_actions_per90', label: 'Non-Clearance Def Actions / 90' },
+    { value: 'reactive_vs_positional', label: 'Reactive vs Positional Ratio' },
     { value: 'tackles_attempted_per90', label: 'Tackles Attempted / 90' },
     { value: 'tackle_accuracy', label: 'Tackle Win %' },
     { value: 'key_tackles_per90', label: 'Key Tackles / 90' },
     { value: 'interceptions_per90', label: 'Interceptions / 90' },
     { value: 'clearances_per90', label: 'Clearances / 90' },
+    { value: 'clearance_per_aerial', label: 'Clearances per Aerial Duel' },
     { value: 'blocks_per90', label: 'Blocks / 90' },
     { value: 'shots_blocked_per90', label: 'Shots Blocked / 90' },
     { value: 'pressures_attempted_per90', label: 'Pressures Attempted / 90' },
     { value: 'pressures_completed_per90', label: 'Pressures Completed / 90' },
     { value: 'pressure_accuracy', label: 'Press Success %' },
-    { value: 'pressure_efficiency', label: 'Pressure Efficiency' },
     { value: 'mistakes_leading_to_goals_per90', label: 'Errors Leading to Goal / 90' },
   ]},
-  { group: 'Physical & Aerial Dominance', options: [
+  { group: 'Physical, Aerial & Discipline', options: [
     { value: 'heading_accuracy', label: 'Headers Won % (Heading Acc)' },
     { value: 'aerial_duels_won_per90', label: 'Aerial Duels Won / 90' },
     { value: 'headers_attempted_per90', label: 'Headers Attempted / 90' },
@@ -129,10 +142,15 @@ const OUTFIELD_METRIC_OPTIONS = [
     { value: 'sprints_per90', label: 'Sprints / 90' },
     { value: 'sprints_per_km', label: 'Sprint Intensity (Sprints/km)' },
     { value: 'high_press_load', label: 'High Press Load Index' },
+    { value: 'fouls_against_per90', label: 'Fouls Drawn / 90' },
     { value: 'fouls_won_net', label: 'Net Fouls Drawn / 90' },
     { value: 'fouls_made_per90', label: 'Fouls Committed / 90' },
+    { value: 'yellow_cards_per90', label: 'Yellow Cards / 90' },
+    { value: 'red_cards_per90', label: 'Red Cards / 90' },
+    { value: 'discipline_index', label: 'Discipline Penalty Index' },
     { value: 'cards_per_foul', label: 'Cards per Foul Ratio' },
     { value: 'foul_per_duel', label: 'Fouls per Duel Ratio' },
+    { value: 'foul_per_tackle', label: 'Fouls per Tackle Ratio' },
   ]},
   { group: 'Valuation & Moneyball', options: [
     { value: 'value_gap', label: 'Value Gap (Output %ile - Value %ile)' },
@@ -140,7 +158,8 @@ const OUTFIELD_METRIC_OPTIONS = [
     { value: 'xgi_per_cost_m', label: 'xGI Output per £M' },
     { value: 'transfer_value_m', label: 'Transfer Value (£M)' },
     { value: 'wage_per_week_k', label: 'Wage (£k/wk)' },
-    { value: 'on_pitch_gd_shrunk', label: 'On-Pitch Goal Diff / 90' },
+    { value: 'on_pitch_goal_diff_per90', label: 'On-Pitch Goal Diff / 90 (Raw)' },
+    { value: 'on_pitch_gd_shrunk', label: 'On-Pitch Goal Diff / 90 (Shrunk)' },
     { value: 'league_difficulty_coef', label: 'League Difficulty Coef (x)' },
     { value: 'minutes_played', label: 'Minutes Played' },
     { value: 'age', label: 'Age' },
@@ -366,6 +385,12 @@ export default function ScatterPage() {
       'shot_on_target_rate',
       'conversion_rate',
       'long_range_goal_share',
+      'goal_threat_share',
+      'shots_outside_box_ratio',
+      'crosses_share_of_creation',
+      'progressive_share_of_actions',
+      'turnover_rate',
+      'pressure_efficiency',
       'save_pct',
       'saves_percentage',
       'xSave_rate',
@@ -378,7 +403,12 @@ export default function ScatterPage() {
     }
 
     // 0 to 100 percentage metrics
-    if (key === 'pressure_accuracy' || key === 'hold_rate_pct') {
+    if (
+      key === 'pressure_accuracy' ||
+      key === 'hold_rate_pct' ||
+      key === 'chance_creation_per_pass_pct' ||
+      key === 'prog_rate_per_pass'
+    ) {
       return `${val.toFixed(1)}%`;
     }
 
@@ -1367,6 +1397,12 @@ export default function ScatterPage() {
                     {selectedPlayer.league_difficulty_coef !== null && selectedPlayer.league_difficulty_coef !== undefined ? `${selectedPlayer.league_difficulty_coef}x` : '1.00x'}
                   </strong>
                 </div>
+                {selectedPlayer.contracted && (
+                  <div style={{ gridColumn: '1 / -1', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.4rem', display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                    <span style={{ color: 'var(--text-dim)' }}>Contracted:</span>
+                    <strong style={{ color: '#e2e8f0' }}>{selectedPlayer.contracted}</strong>
+                  </div>
+                )}
               </div>
 
               {/* Plotted Metric Readout */}

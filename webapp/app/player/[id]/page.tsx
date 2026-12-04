@@ -589,6 +589,7 @@ interface PlayerDetailResponse {
     age: number;
     position: string;
     is_own_squad: number;
+    contracted?: string;
     club_name: string;
     league: string;
     league_difficulty_coef: number;
@@ -709,6 +710,7 @@ function PlayerDetailContent({ params }: { params: Promise<{ id: string }> }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAdjusted, setIsAdjusted] = useState<boolean>(true);
+  const [martTab, setMartTab] = useState<'attacking' | 'creation' | 'retention' | 'defending' | 'pressing' | 'moneyball'>('attacking');
   const { toggle: toggleShortlist, isShortlisted } = useShortlist();
 
   useEffect(() => {
@@ -1176,7 +1178,7 @@ function PlayerDetailContent({ params }: { params: Promise<{ id: string }> }) {
                 {player.player_name}
               </h1>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.35rem', color: 'var(--text-muted)', fontSize: '0.95rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.35rem', color: 'var(--text-muted)', fontSize: '0.95rem', flexWrap: 'wrap' }}>
                 <span>
                   <strong style={{ color: '#fff' }}>{player.club_name}</strong> ({player.league})
                 </span>
@@ -1187,6 +1189,15 @@ function PlayerDetailContent({ params }: { params: Promise<{ id: string }> }) {
                   League Coef:{' '}
                   <strong style={{ color: '#38bdf8' }}>{player.league_difficulty_coef}x</strong>
                 </span>
+                {(player.contracted || stats?.contracted) && (
+                  <>
+                    <span>•</span>
+                    <span>
+                      Contracted:{' '}
+                      <strong style={{ color: '#e2e8f0' }}>{player.contracted || stats?.contracted}</strong>
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -1546,6 +1557,188 @@ function PlayerDetailContent({ params }: { params: Promise<{ id: string }> }) {
           <PercentileTable slices={activeSlices} />
         </div>
       </div>
+
+      {/* Full Outfield Scouting Summary Matrix (gold.mart_outfield_scouting_summary) */}
+      {!isGK && stats && (
+        <div className="glass-card" style={{ padding: '1.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+            <div>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>
+                Complete Outfield Warehouse Attributes
+              </h2>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
+                Full canonical metrics from gold.mart_outfield_scouting_summary for tactical &amp; Moneyball evaluation
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              {(
+                [
+                  { id: 'attacking', label: 'Attacking & Shooting' },
+                  { id: 'creation', label: 'Creation & Crossing' },
+                  { id: 'retention', label: 'Progression & Retention' },
+                  { id: 'defending', label: 'Defending & Aerial' },
+                  { id: 'pressing', label: 'Pressing & Discipline' },
+                  { id: 'moneyball', label: 'League-Adj & Moneyball' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setMartTab(t.id)}
+                  style={{
+                    padding: '0.35rem 0.75rem',
+                    borderRadius: '9999px',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: martTab === t.id ? '1px solid #38bdf8' : '1px solid var(--border-subtle)',
+                    background: martTab === t.id ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.03)',
+                    color: martTab === t.id ? '#38bdf8' : 'var(--text-muted)',
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(() => {
+            const fmt = (v: unknown, digits = 2, suffix = '') =>
+              v !== undefined && v !== null && !isNaN(Number(v)) ? `${Number(v).toFixed(digits)}${suffix}` : '-';
+            const fmtSigned = (v: unknown, digits = 2) => {
+              if (v === undefined || v === null || isNaN(Number(v))) return '-';
+              const n = Number(v);
+              return `${n > 0 ? '+' : ''}${n.toFixed(digits)}`;
+            };
+            const fmtPct01 = (v: unknown) =>
+              v !== undefined && v !== null && !isNaN(Number(v)) ? `${(Number(v) * 100).toFixed(1)}%` : '-';
+
+            const itemsByTab: Record<typeof martTab, { label: string; value: string; accent?: string }[]> = {
+              attacking: [
+                { label: 'Goals / 90', value: fmt(stats.goals_per90), accent: '#34d399' },
+                { label: 'Expected Goals (xG) / 90', value: fmt(stats.xGoals_per90) },
+                { label: 'Non-Penalty xG / 90', value: fmt(stats.non_penalty_xGoals_per90), accent: '#fbbf24' },
+                { label: 'NP-xG + xA / 90', value: fmt(stats.npxg_plus_xa_per90), accent: '#38bdf8' },
+                { label: 'Goals - xG (Shrunk Delta)', value: fmtSigned(stats.goals_minus_xg_per90) },
+                { label: 'Goal Threat Share', value: fmtPct01(stats.goal_threat_share) },
+                { label: 'Shots / 90', value: fmt(stats.shots_per90) },
+                { label: 'xG / Shot (Incl. Pen)', value: fmt(stats.xGoals_per_shot) },
+                { label: 'NP-xG / Shot', value: fmt(stats.npxg_per_shot) },
+                { label: 'Box Presence Proxy', value: fmt(stats.box_presence_proxy) },
+                { label: 'Shot on Target %', value: fmtPct01(stats.shot_on_target_rate) },
+                { label: 'Shot Conversion %', value: fmtPct01(stats.conversion_rate) },
+                { label: 'Shots Outside Box %', value: fmtPct01(stats.shots_outside_box_ratio) },
+                { label: 'Long-Range Goal Share %', value: fmtPct01(stats.long_range_goal_share) },
+              ],
+              creation: [
+                { label: 'Assists / 90', value: fmt(stats.assists_per90), accent: '#34d399' },
+                { label: 'Expected Assists (xA) / 90', value: fmt(stats.xAssists_per90 ?? stats.xAssits_per90), accent: '#38bdf8' },
+                { label: 'Assist Luck (Shrunk A - xA)', value: fmtSigned(stats.assist_luck_shrunk) },
+                { label: 'Chances Created / 90', value: fmt(stats.chances_created_per90) },
+                { label: 'Open-Play Key Passes / 90', value: fmt(stats.open_play_key_passes_per90) },
+                { label: 'Chance Creation / Pass %', value: fmt(stats.chance_creation_per_pass_pct, 1, '%') },
+                { label: 'xA per Open-Play Key Pass', value: fmt(stats.xa_per_op_kp) },
+                { label: 'Assists per Open-Play Key Pass', value: fmt(stats.assists_per_op_kp) },
+                { label: 'Crosses Attempted / 90', value: fmt(stats.crosses_attempted_per90) },
+                { label: 'Cross Accuracy %', value: fmtPct01(stats.cross_accuracy) },
+                { label: 'Completed Crosses / 90', value: fmt(stats.completed_crosses_per90) },
+                { label: 'OP Crosses Attempted / 90', value: fmt(stats.open_play_crosses_attempted_per90) },
+                { label: 'OP Cross Accuracy %', value: fmtPct01(stats.open_play_cross_accuracy) },
+                { label: 'OP Completed Crosses / 90', value: fmt(stats.open_play_completed_crosses_per90) },
+                { label: 'Cross Share of Creation', value: fmtPct01(stats.crosses_share_of_creation) },
+              ],
+              retention: [
+                { label: 'Passes Attempted / 90', value: fmt(stats.passes_attempted_per90, 1) },
+                { label: 'Completed Passes / 90', value: fmt(stats.completed_passes_per90, 1), accent: '#38bdf8' },
+                { label: 'Pass Accuracy %', value: fmtPct01(stats.pass_accuracy) },
+                { label: 'Progressive Passes / 90', value: fmt(stats.progressive_passes_per90) },
+                { label: 'Progressive Actions / 90', value: fmt(stats.progressive_actions_per90), accent: '#a78bfa' },
+                { label: 'Progressive Pass Rate %', value: fmt(stats.prog_rate_per_pass, 1, '%') },
+                { label: 'Progressive Share of Actions', value: fmtPct01(stats.progressive_share_of_actions) },
+                { label: 'Dribbles Made / 90', value: fmt(stats.dribbles_made_per90) },
+                { label: 'Turnover Rate %', value: fmtPct01(stats.turnover_rate) },
+                { label: 'Net Ball Security / 90', value: fmtSigned(stats.net_ball_security, 1), accent: '#34d399' },
+                { label: 'Possession Won / 90', value: fmt(stats.possession_won_per90) },
+                { label: 'Possession Lost / 90', value: fmt(stats.possession_lost_per90) },
+                { label: 'Possession Differential / 90', value: fmtSigned(stats.possession_differential) },
+              ],
+              defending: [
+                { label: 'Defensive Actions / 90', value: fmt(stats.defensive_actions_per90), accent: '#fb7185' },
+                { label: 'Non-Clearance Def Actions / 90', value: fmt(stats.non_clearance_def_actions_per90) },
+                { label: 'Reactive vs Positional Ratio', value: fmt(stats.reactive_vs_positional) },
+                { label: 'Duels Won / 90 (Ground+Air)', value: fmt(stats.duels_won_per90), accent: '#34d399' },
+                { label: 'Tackles Attempted / 90', value: fmt(stats.tackles_attempted_per90) },
+                { label: 'Tackle Accuracy %', value: fmtPct01(stats.tackle_accuracy) },
+                { label: 'Key Tackles / 90', value: fmt(stats.key_tackles_per90) },
+                { label: 'Interceptions / 90', value: fmt(stats.interceptions_per90) },
+                { label: 'Blocks / 90', value: fmt(stats.blocks_per90) },
+                { label: 'Shots Blocked / 90', value: fmt(stats.shots_blocked_per90) },
+                { label: 'Clearances / 90', value: fmt(stats.clearances_per90) },
+                { label: 'Clearances per Aerial Duel', value: fmt(stats.clearance_per_aerial) },
+                { label: 'Headers Attempted / 90', value: fmt(stats.headers_attempted_per90) },
+                { label: 'Aerial Duels Won / 90', value: fmt(stats.aerial_duels_won_per90), accent: '#a78bfa' },
+                { label: 'Heading Accuracy %', value: fmtPct01(stats.heading_accuracy) },
+                { label: 'Key Headers / 90', value: fmt(stats.key_headers_per90) },
+                { label: 'Mistakes Leading to Goals / 90', value: fmt(stats.mistakes_leading_to_goals_per90) },
+              ],
+              pressing: [
+                { label: 'Pressures Attempted / 90', value: fmt(stats.pressures_attempted_per90, 1) },
+                { label: 'Pressures Completed / 90', value: fmt(stats.pressures_completed_per90, 1), accent: '#38bdf8' },
+                { label: 'Press Success %', value: fmt(stats.pressure_accuracy, 1, '%') },
+                { label: 'High Press Load Index', value: fmt(stats.high_press_load, 1), accent: '#fbbf24' },
+                { label: 'Sprints / 90', value: fmt(stats.sprints_per90, 1) },
+                { label: 'Distance Covered (km / 90)', value: fmt(stats.distance_covered_km_per90, 1, ' km') },
+                { label: 'Sprints per km', value: fmt(stats.sprints_per_km) },
+                { label: 'Fouls Committed / 90', value: fmt(stats.fouls_made_per90) },
+                { label: 'Fouls Drawn / 90', value: fmt(stats.fouls_against_per90) },
+                { label: 'Net Fouls Drawn / 90', value: fmtSigned(stats.fouls_won_net) },
+                { label: 'Yellow Cards / 90', value: fmt(stats.yellow_cards_per90), accent: '#fbbf24' },
+                { label: 'Red Cards / 90', value: fmt(stats.red_cards_per90), accent: '#fb7185' },
+                { label: 'Discipline Index', value: fmt(stats.discipline_index) },
+                { label: 'Cards per Foul', value: fmt(stats.cards_per_foul) },
+                { label: 'Fouls per Duel', value: fmt(stats.foul_per_duel) },
+                { label: 'Fouls per Tackle', value: fmt(stats.foul_per_tackle) },
+              ],
+              moneyball: [
+                { label: 'League-Adj Goals / 90', value: fmt(stats.goals_per90_adj) },
+                { label: 'League-Adj xG / 90', value: fmt(stats.xGoals_per90_adj) },
+                { label: 'League-Adj NP-xG / 90', value: fmt(stats.non_penalty_xGoals_per90_adj), accent: '#fbbf24' },
+                { label: 'League-Adj xA / 90', value: fmt(stats.xAssists_per90_adj), accent: '#38bdf8' },
+                { label: 'League-Adj NP-xGI / 90', value: fmt(stats.npxg_plus_xa_per90_adj), accent: '#34d399' },
+                { label: 'Cost per xGI', value: stats.cost_per_xgi ? `£${(Number(stats.cost_per_xgi) / 1000).toFixed(1)}k` : '-', accent: '#34d399' },
+                { label: 'xGI Output per £M', value: fmt(stats.xgi_per_cost_m, 1) },
+                { label: 'Moneyball Value Gap', value: fmtSigned(stats.value_gap, 1), accent: Number(stats.value_gap) >= 0 ? '#34d399' : '#fb7185' },
+                { label: 'On-Pitch Goal Diff / 90 (Raw)', value: fmtSigned(stats.on_pitch_goal_diff_per90) },
+                { label: 'On-Pitch Goal Diff / 90 (Shrunk)', value: fmtSigned(stats.on_pitch_gd_shrunk) },
+                { label: 'Contracted / Expiry', value: stats.contracted || player.contracted || '-' },
+              ],
+            };
+
+            return (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))', gap: '0.75rem' }}>
+                {itemsByTab[martTab].map((item) => (
+                  <div
+                    key={item.label}
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.03)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: '10px',
+                      padding: '0.7rem 0.9rem',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginBottom: '0.25rem' }}>
+                      {item.label}
+                    </div>
+                    <div className="mono-number" style={{ fontSize: '1.05rem', fontWeight: 700, color: item.accent || '#fff' }}>
+                      {item.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+      )}
 
       {/* Bottom Section: Similar Players & Career History */}
       {/* Bottom Grid: Similar Players & Career History */}

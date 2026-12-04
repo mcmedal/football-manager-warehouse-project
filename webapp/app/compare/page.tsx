@@ -276,7 +276,7 @@ function CompareContent() {
       {
         label: 'xAssists (xA)',
         category: 'attacking',
-        value: Number((s?.xAssits_per90 || 0).toFixed(2)),
+        value: Number(((s?.xAssists_per90 ?? s?.xAssits_per90) || 0).toFixed(2)),
         percentile: p.pct_xa || 0,
       },
       {
@@ -879,6 +879,106 @@ function CompareContent() {
               </div>
             </div>
           </div>
+
+          {/* Extended Outfield Mart Comparison (Non-Radar Metrics) */}
+          {!data.player1.player.position?.toLowerCase().includes('goalkeeper') &&
+            !data.player2.player.position?.toLowerCase().includes('goalkeeper') &&
+            data.player1.stats &&
+            data.player2.stats && (
+              <div className="glass-card" style={{ padding: '1.75rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <div>
+                    <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>
+                      Extended Warehouse Metrics Comparison
+                    </h3>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
+                      Additional tactical, discipline, league-adjusted, and Moneyball attributes from gold.mart_outfield_scouting_summary
+                    </p>
+                  </div>
+                </div>
+
+                <div className="fbref-table-container">
+                  <table className="fbref-table">
+                    <thead>
+                      <tr>
+                        <th style={{ textAlign: 'left' }}>Attribute</th>
+                        <th style={{ textAlign: 'center', color: '#38bdf8' }}>{data.player1.player.player_name.split(' ').pop()}</th>
+                        <th style={{ textAlign: 'center', width: '60px' }}>Edge</th>
+                        <th style={{ textAlign: 'center', color: '#f43f5e' }}>{data.player2.player.player_name.split(' ').pop()}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(
+                        [
+                          { key: 'goals_per90', label: 'Goals / 90', digits: 2 },
+                          { key: 'assists_per90', label: 'Assists / 90', digits: 2 },
+                          { key: 'npxg_plus_xa_per90', label: 'NP-xG + xA / 90', digits: 2 },
+                          { key: 'npxg_plus_xa_per90_adj', label: 'League-Adj NP-xGI / 90', digits: 2 },
+                          { key: 'goals_minus_xg_per90', label: 'Goals - xG (Shrunk)', digits: 2 },
+                          { key: 'conversion_rate', label: 'Shot Conversion %', digits: 1, pct01: true },
+                          { key: 'chances_created_per90', label: 'Chances Created / 90', digits: 2 },
+                          { key: 'completed_crosses_per90', label: 'Completed Crosses / 90', digits: 2 },
+                          { key: 'progressive_actions_per90', label: 'Progressive Actions / 90', digits: 2 },
+                          { key: 'net_ball_security', label: 'Net Ball Security / 90', digits: 1 },
+                          { key: 'non_clearance_def_actions_per90', label: 'Non-Clearance Def Actions / 90', digits: 2 },
+                          { key: 'duels_won_per90', label: 'Duels Won / 90', digits: 2 },
+                          { key: 'pressure_accuracy', label: 'Press Success %', digits: 1, suffix: '%' },
+                          { key: 'sprints_per_km', label: 'Sprints / km', digits: 2 },
+                          { key: 'discipline_index', label: 'Discipline Index', digits: 2, lowerIsBetter: true },
+                          { key: 'cost_per_xgi', label: 'Cost / xGI (£k)', digits: 1, div1000: true, lowerIsBetter: true },
+                          { key: 'xgi_per_cost_m', label: 'xGI / £M', digits: 1 },
+                          { key: 'value_gap', label: 'Moneyball Value Gap', digits: 1 },
+                          { key: 'on_pitch_gd_shrunk', label: 'On-Pitch GD / 90 (Shrunk)', digits: 2 },
+                        ] as {
+                          key: string;
+                          label: string;
+                          digits: number;
+                          pct01?: boolean;
+                          div1000?: boolean;
+                          suffix?: string;
+                          lowerIsBetter?: boolean;
+                        }[]
+                      ).map((row) => {
+                        const raw1 = data.player1.stats?.[row.key];
+                        const raw2 = data.player2.stats?.[row.key];
+                        const v1 = raw1 !== undefined && raw1 !== null ? Number(raw1) : null;
+                        const v2 = raw2 !== undefined && raw2 !== null ? Number(raw2) : null;
+                        const fmtVal = (v: number | null) => {
+                          if (v === null || isNaN(v)) return '-';
+                          if (row.pct01) return `${(v * 100).toFixed(row.digits)}%`;
+                          if (row.div1000) return `£${(v / 1000).toFixed(row.digits)}k`;
+                          return `${v.toFixed(row.digits)}${row.suffix || ''}`;
+                        };
+                        let leader = 0;
+                        if (v1 !== null && v2 !== null && Math.abs(v1 - v2) > 1e-6) {
+                          leader = row.lowerIsBetter ? (v1 < v2 ? 1 : 2) : v1 > v2 ? 1 : 2;
+                        }
+                        return (
+                          <tr key={row.key}>
+                            <td style={{ fontWeight: 500, color: '#e2e8f0' }}>{row.label}</td>
+                            <td className="mono-number" style={{ textAlign: 'center', fontWeight: 700, color: leader === 1 ? '#38bdf8' : '#fff', background: leader === 1 ? 'rgba(56, 189, 248, 0.08)' : 'transparent' }}>
+                              {fmtVal(v1)}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              {leader === 1 ? (
+                                <span style={{ color: '#38bdf8', fontWeight: 800 }}>◀</span>
+                              ) : leader === 2 ? (
+                                <span style={{ color: '#f43f5e', fontWeight: 800 }}>▶</span>
+                              ) : (
+                                <span style={{ color: 'var(--text-dim)' }}>=</span>
+                              )}
+                            </td>
+                            <td className="mono-number" style={{ textAlign: 'center', fontWeight: 700, color: leader === 2 ? '#f43f5e' : '#fff', background: leader === 2 ? 'rgba(244, 63, 94, 0.08)' : 'transparent' }}>
+                              {fmtVal(v2)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
         </div>
       ) : null}
     </div>

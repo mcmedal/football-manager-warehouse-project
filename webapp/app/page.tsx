@@ -36,10 +36,14 @@ interface PlayerRow {
   assists_per90: number;
   non_penalty_xGoals_per90: number;
   xAssits_per90: number;
+  xAssists_per90?: number;
   npxg_plus_xa_per90: number;
+  npxg_plus_xa_per90_adj?: number;
   progressive_passes_per90: number;
   defensive_actions_per90: number;
   cost_per_xgi: number;
+  xgi_per_cost_m?: number;
+  value_gap?: number;
 }
 
 const POSITIONS = [
@@ -60,10 +64,16 @@ const POSITIONS = [
 
 const SORT_COLUMNS: { key: string; label: string }[] = [
   { key: 'npxg_plus_xa_per90', label: 'NP-xG + xA / 90' },
+  { key: 'npxg_plus_xa_per90_adj', label: 'League-Adj NP-xGI / 90' },
+  { key: 'goals_per90', label: 'Goals / 90' },
+  { key: 'assists_per90', label: 'Assists / 90' },
   { key: 'non_penalty_xGoals_per90', label: 'NP-xG / 90' },
-  { key: 'xAssits_per90', label: 'xA / 90' },
+  { key: 'xAssists_per90', label: 'xA / 90' },
   { key: 'progressive_passes_per90', label: 'PrPass / 90' },
   { key: 'defensive_actions_per90', label: 'DefAct / 90' },
+  { key: 'value_gap', label: 'Value Gap' },
+  { key: 'xgi_per_cost_m', label: 'xGI / £M' },
+  { key: 'cost_per_xgi', label: 'Cost / xGI' },
   { key: 'transfer_value_m', label: 'Transfer Value' },
   { key: 'wage_per_week_k', label: 'Wage / Week' },
   { key: 'minutes_played', label: 'Minutes Played' },
@@ -504,22 +514,23 @@ export default function ScoutingHub() {
               {renderSortTh('wage_per_week_k', 'Wage/Wk')}
               {renderSortTh('npxg_plus_xa_per90', 'NP-xG+xA/90')}
               {renderSortTh('non_penalty_xGoals_per90', 'NP-xG/90')}
-              {renderSortTh('xAssits_per90', 'xA/90')}
+              {renderSortTh('xAssists_per90', 'xA/90')}
               {renderSortTh('progressive_passes_per90', 'PrPass/90')}
               {renderSortTh('defensive_actions_per90', 'DefAct/90')}
+              {renderSortTh('value_gap', 'Value Gap')}
               <th style={{ textAlign: 'center', width: '130px' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={13} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-dim)' }}>
+                <td colSpan={14} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-dim)' }}>
                   Loading players from SQL Server warehouse...
                 </td>
               </tr>
             ) : players.length === 0 ? (
               <tr>
-                <td colSpan={13} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-dim)' }}>
+                <td colSpan={14} style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-dim)' }}>
                   No players matched the current filters. Try lowering minimum minutes or clearing search.
                 </td>
               </tr>
@@ -584,14 +595,27 @@ export default function ScoutingHub() {
                   <td style={getTdSortStyle('non_penalty_xGoals_per90')} className="mono-number">
                     {p.non_penalty_xGoals_per90?.toFixed(2) || '0.00'}
                   </td>
-                  <td style={getTdSortStyle('xAssits_per90')} className="mono-number">
-                    {p.xAssits_per90?.toFixed(2) || '0.00'}
+                  <td style={getTdSortStyle('xAssists_per90')} className="mono-number">
+                    {(p.xAssists_per90 ?? p.xAssits_per90)?.toFixed(2) || '0.00'}
                   </td>
                   <td style={getTdSortStyle('progressive_passes_per90')} className="mono-number">
                     {p.progressive_passes_per90?.toFixed(2) || '0.00'}
                   </td>
                   <td style={getTdSortStyle('defensive_actions_per90')} className="mono-number">
                     {p.defensive_actions_per90?.toFixed(2) || '0.00'}
+                  </td>
+                  <td
+                    style={getTdSortStyle(
+                      'value_gap',
+                      (p.value_gap || 0) >= 40 ? '#34d399' : (p.value_gap || 0) > 0 ? '#fbbf24' : '#fb7185'
+                    )}
+                    className="mono-number"
+                  >
+                    {p.value_gap !== undefined && p.value_gap !== null
+                      ? p.value_gap > 0
+                        ? `+${p.value_gap.toFixed(1)}`
+                        : p.value_gap.toFixed(1)
+                      : '-'}
                   </td>
                   <td style={{ textAlign: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>

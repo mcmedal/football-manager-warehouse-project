@@ -25,6 +25,7 @@ import { useShortlist } from '@/lib/shortlist';
 
 interface PlayerRow {
   player_key: number;
+  player_id?: number;
   player_name: string;
   age: number;
   position: string;
@@ -32,6 +33,7 @@ interface PlayerRow {
   league: string;
   league_difficulty_coef: number;
   is_own_squad: number;
+  contracted?: string;
   minutes_played: number;
   wage_per_week_k: number;
   transfer_value_m: number;
@@ -49,6 +51,9 @@ interface PlayerRow {
   finishing_overperf_shrunk?: number;
   assist_luck?: number;
   assist_luck_shrunk?: number;
+  goal_threat_share?: number;
+  chance_creation_per_pass_pct?: number;
+  xa_per_op_kp?: number;
   assists_per_op_kp?: number;
   npxg_per_shot?: number;
   box_presence_proxy?: number;
@@ -58,38 +63,62 @@ interface PlayerRow {
   xGoals_per_shot?: number;
   shot_on_target_rate?: number;
   conversion_rate?: number;
+  chances_created_per90?: number;
   passes_attempted_per90?: number;
   pass_accuracy?: number;
   completed_passes_per90?: number;
   progressive_passes_per90?: number;
   progressive_actions_per90?: number;
+  prog_rate_per_pass?: number;
+  progressive_share_of_actions?: number;
   open_play_key_passes_per90?: number;
+  crosses_attempted_per90?: number;
+  cross_accuracy?: number;
   completed_crosses_per90?: number;
+  open_play_crosses_attempted_per90?: number;
+  open_play_cross_accuracy?: number;
   open_play_completed_crosses_per90?: number;
   crosses_share_of_creation?: number;
   dribbles_made_per90?: number;
   turnover_rate?: number;
   net_ball_security?: number;
+  possession_won_per90?: number;
+  possession_lost_per90?: number;
+  possession_differential?: number;
   defensive_actions_per90?: number;
   non_clearance_def_actions_per90?: number;
+  reactive_vs_positional?: number;
   tackles_attempted_per90?: number;
   tackle_accuracy?: number;
+  key_tackles_per90?: number;
   interceptions_per90?: number;
   clearances_per90?: number;
   blocks_per90?: number;
   shots_blocked_per90?: number;
   duels_won_per90?: number;
   foul_per_duel?: number;
+  foul_per_tackle?: number;
+  clearance_per_aerial?: number;
+  mistakes_leading_to_goals_per90?: number;
   cards_per_foul?: number;
+  pressures_attempted_per90?: number;
+  pressures_completed_per90?: number;
   pressure_efficiency?: number;
   pressure_accuracy?: number;
+  headers_attempted_per90?: number;
   aerial_duels_won_per90?: number;
   heading_accuracy?: number;
+  key_headers_per90?: number;
   sprints_per90?: number;
   distance_covered_km_per90?: number;
   sprints_per_km?: number;
   high_press_load?: number;
+  fouls_made_per90?: number;
+  fouls_against_per90?: number;
   fouls_won_net?: number;
+  yellow_cards_per90?: number;
+  red_cards_per90?: number;
+  discipline_index?: number;
   cost_per_xgi?: number;
   xgi_per_cost_m?: number;
   goals_per90_adj?: number;
@@ -97,6 +126,7 @@ interface PlayerRow {
   non_penalty_xGoals_per90_adj?: number;
   xAssists_per90_adj?: number;
   npxg_plus_xa_per90_adj?: number;
+  on_pitch_goal_diff_per90?: number;
   on_pitch_gd_shrunk?: number;
   // Goalkeeper
   shots_faced_per90?: number;
@@ -136,17 +166,19 @@ interface PlayerRow {
   errors_leading_to_goal_per90?: number;
   errors_leading_to_goal_shrunk?: number;
   error_rate?: number;
-  possession_differential?: number;
   is_eligible?: number;
   sample_reliability?: number;
   value_gap?: number;
 }
 
-// Outfield Metric Catalog - comprehensive catalog of all table columns & metrics
+// Outfield Metric Catalog - comprehensive, deduplicated catalog of gold.mart_outfield_scouting_summary
 const OUTFIELD_CATALOG = [
   // General & Competition
   { field: 'age', label: 'Age', category: 'General', defaultOp: '<=', defaultVal: 23, unit: 'yrs' },
   { field: 'minutes_played', label: 'Minutes Played', category: 'General', defaultOp: '>=', defaultVal: 900, unit: 'mins' },
+  { field: 'is_own_squad', label: 'Own Squad Flag (1 = Squad, 0 = Target)', category: 'General', defaultOp: '=', defaultVal: 0, unit: '' },
+  { field: 'contracted', label: 'Contracted / Expiry', category: 'General', defaultOp: 'like', defaultVal: '2026', unit: '' },
+  { field: 'league', label: 'League Name', category: 'Competition', defaultOp: 'like', defaultVal: 'LIGA MX', unit: '' },
   { field: 'data_freshness', label: 'Data Freshness (Fresh / Stale / New)', category: 'General', defaultOp: '=', defaultVal: 'Fresh', unit: '' },
   { field: 'is_stats_stale', label: 'Stale Stats Flag (1 = Unchanged)', category: 'General', defaultOp: '=', defaultVal: 0, unit: '' },
   { field: 'league_difficulty_coef', label: 'League Difficulty Coef', category: 'Competition', defaultOp: '>=', defaultVal: 0.70, unit: 'x' },
@@ -154,7 +186,7 @@ const OUTFIELD_CATALOG = [
   // Financials & Valuation
   { field: 'transfer_value_m', label: 'Transfer Value', category: 'Financials', defaultOp: '<=', defaultVal: 15, unit: '£M' },
   { field: 'wage_per_week_k', label: 'Wage Per Week', category: 'Financials', defaultOp: '<=', defaultVal: 20, unit: '£k' },
-  { field: 'cost_per_xgi', label: 'Cost per xGI (Moneyball)', category: 'Financials', defaultOp: '<=', defaultVal: 20, unit: '£k' },
+  { field: 'cost_per_xgi', label: 'Cost per xGI (Moneyball)', category: 'Financials', defaultOp: '<=', defaultVal: 20000, unit: '£' },
   { field: 'xgi_per_cost_m', label: 'xGI Output per £M (Moneyball)', category: 'Financials', defaultOp: '>=', defaultVal: 50.0, unit: '/£M' },
   { field: 'value_gap', label: 'Value Gap Index (Moneyball Gap)', category: 'Financials', defaultOp: '>=', defaultVal: 40.0, unit: '' },
 
@@ -164,51 +196,95 @@ const OUTFIELD_CATALOG = [
   { field: 'non_penalty_xGoals_per90', label: 'Non-Penalty xG / 90', category: 'Attacking', defaultOp: '>=', defaultVal: 0.35, unit: '/90' },
   { field: 'xGoals_per90', label: 'Expected Goals (xG) / 90', category: 'Attacking', defaultOp: '>=', defaultVal: 0.35, unit: '/90' },
   { field: 'goals_minus_xg_per90', label: 'Goals - xG (Shrunk Delta)', category: 'Attacking', defaultOp: '>=', defaultVal: 0.05, unit: '/90' },
+  { field: 'goal_threat_share', label: 'Goal Threat Share (NPxG / NPxGI)', category: 'Attacking', defaultOp: '>=', defaultVal: 0.65, unit: '' },
   { field: 'shots_per90', label: 'Shots / 90', category: 'Attacking', defaultOp: '>=', defaultVal: 2.0, unit: '/90' },
+  { field: 'xGoals_per_shot', label: 'xG per Shot (Incl. Pen)', category: 'Attacking', defaultOp: '>=', defaultVal: 0.12, unit: '' },
   { field: 'npxg_per_shot', label: 'NP-xG per Shot', category: 'Attacking', defaultOp: '>=', defaultVal: 0.12, unit: '' },
+  { field: 'box_presence_proxy', label: 'Box Presence Proxy (Shots x xG/Shot)', category: 'Attacking', defaultOp: '>=', defaultVal: 0.30, unit: '' },
   { field: 'shot_on_target_rate', label: 'Shot on Target %', category: 'Attacking', defaultOp: '>=', defaultVal: 0.40, unit: '%' },
   { field: 'conversion_rate', label: 'Conversion Rate %', category: 'Attacking', defaultOp: '>=', defaultVal: 0.15, unit: '%' },
+  { field: 'shots_outside_box_ratio', label: 'Shots Outside Box Ratio', category: 'Attacking', defaultOp: '<=', defaultVal: 0.35, unit: '' },
   { field: 'long_range_goal_share', label: 'Long Range Goal Share %', category: 'Attacking', defaultOp: '>=', defaultVal: 0.20, unit: '%' },
-  { field: 'npxg_plus_xa_per90_adj', label: 'League-Adj NP-xGI / 90', category: 'Attacking', defaultOp: '>=', defaultVal: 0.35, unit: '/90' },
-  { field: 'goals_per90_adj', label: 'League-Adj Goals / 90', category: 'Attacking', defaultOp: '>=', defaultVal: 0.25, unit: '/90' },
 
   // Creation & Passing
   { field: 'assists_per90', label: 'Assists / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.20, unit: '/90' },
   { field: 'xAssists_per90', label: 'Expected Assists (xA) / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.20, unit: '/90' },
+  { field: 'assist_luck_shrunk', label: 'Assist Luck (Shrunk A - xA)', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.05, unit: '/90' },
+  { field: 'chances_created_per90', label: 'Chances Created / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 1.5, unit: '/90' },
+  { field: 'open_play_key_passes_per90', label: 'Open-Play Key Passes / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.8, unit: '/90' },
+  { field: 'chance_creation_per_pass_pct', label: 'Chance Creation per Pass %', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 3.5, unit: '%' },
+  { field: 'xa_per_op_kp', label: 'xA per Open-Play Key Pass', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.15, unit: '' },
+  { field: 'assists_per_op_kp', label: 'Assists per Open-Play Key Pass', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.15, unit: '' },
   { field: 'progressive_passes_per90', label: 'Prog. Passes / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 3.5, unit: '/90' },
   { field: 'progressive_actions_per90', label: 'Prog. Actions (Pass+Drib) / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 5.0, unit: '/90' },
-  { field: 'open_play_key_passes_per90', label: 'Key Passes / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.8, unit: '/90' },
-  { field: 'completed_crosses_per90', label: 'Completed Crosses / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.5, unit: '/90' },
+  { field: 'prog_rate_per_pass', label: 'Progressive Pass Rate %', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 10.0, unit: '%' },
+  { field: 'progressive_share_of_actions', label: 'Progressive Share of Actions', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.12, unit: '' },
   { field: 'completed_passes_per90', label: 'Completed Passes / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 35.0, unit: '/90' },
   { field: 'passes_attempted_per90', label: 'Passes Attempted / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 40.0, unit: '/90' },
   { field: 'pass_accuracy', label: 'Pass Accuracy %', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.82, unit: '%' },
   { field: 'dribbles_made_per90', label: 'Dribbles Made / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 1.5, unit: '/90' },
   { field: 'net_ball_security', label: 'Net Ball Security / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 20.0, unit: '/90' },
   { field: 'turnover_rate', label: 'Turnover Rate', category: 'Creation & Passing', defaultOp: '<=', defaultVal: 0.35, unit: '' },
+  { field: 'possession_won_per90', label: 'Possession Won / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 4.5, unit: '/90' },
+  { field: 'possession_lost_per90', label: 'Possession Lost / 90', category: 'Creation & Passing', defaultOp: '<=', defaultVal: 10.0, unit: '/90' },
+  { field: 'possession_differential', label: 'Possession Differential / 90', category: 'Creation & Passing', defaultOp: '>=', defaultVal: 0.0, unit: '/90' },
+
+  // Crossing
+  { field: 'crosses_attempted_per90', label: 'Crosses Attempted / 90', category: 'Crossing', defaultOp: '>=', defaultVal: 3.0, unit: '/90' },
+  { field: 'cross_accuracy', label: 'Cross Accuracy %', category: 'Crossing', defaultOp: '>=', defaultVal: 0.25, unit: '%' },
+  { field: 'completed_crosses_per90', label: 'Completed Crosses / 90', category: 'Crossing', defaultOp: '>=', defaultVal: 0.5, unit: '/90' },
+  { field: 'open_play_crosses_attempted_per90', label: 'OP Crosses Attempted / 90', category: 'Crossing', defaultOp: '>=', defaultVal: 2.0, unit: '/90' },
+  { field: 'open_play_cross_accuracy', label: 'OP Cross Accuracy %', category: 'Crossing', defaultOp: '>=', defaultVal: 0.25, unit: '%' },
+  { field: 'open_play_completed_crosses_per90', label: 'OP Completed Crosses / 90', category: 'Crossing', defaultOp: '>=', defaultVal: 0.4, unit: '/90' },
+  { field: 'crosses_share_of_creation', label: 'Cross Share of Creation', category: 'Crossing', defaultOp: '>=', defaultVal: 0.30, unit: '' },
 
   // Defending
   { field: 'defensive_actions_per90', label: 'Defensive Actions / 90', category: 'Defending', defaultOp: '>=', defaultVal: 3.5, unit: '/90' },
   { field: 'non_clearance_def_actions_per90', label: 'Non-Clearance Def Act / 90', category: 'Defending', defaultOp: '>=', defaultVal: 3.0, unit: '/90' },
+  { field: 'reactive_vs_positional', label: 'Reactive vs Positional Ratio', category: 'Defending', defaultOp: '>=', defaultVal: 0.45, unit: '' },
   { field: 'duels_won_per90', label: 'Duels Won / 90 (Ground+Air)', category: 'Defending', defaultOp: '>=', defaultVal: 4.0, unit: '/90' },
   { field: 'tackles_attempted_per90', label: 'Tackles Attempted / 90', category: 'Defending', defaultOp: '>=', defaultVal: 2.0, unit: '/90' },
   { field: 'tackle_accuracy', label: 'Tackle Accuracy %', category: 'Defending', defaultOp: '>=', defaultVal: 0.70, unit: '%' },
+  { field: 'key_tackles_per90', label: 'Key Tackles / 90', category: 'Defending', defaultOp: '>=', defaultVal: 0.25, unit: '/90' },
   { field: 'interceptions_per90', label: 'Interceptions / 90', category: 'Defending', defaultOp: '>=', defaultVal: 1.2, unit: '/90' },
   { field: 'clearances_per90', label: 'Clearances / 90', category: 'Defending', defaultOp: '>=', defaultVal: 2.0, unit: '/90' },
   { field: 'blocks_per90', label: 'Blocks / 90', category: 'Defending', defaultOp: '>=', defaultVal: 0.8, unit: '/90' },
   { field: 'shots_blocked_per90', label: 'Shots Blocked / 90', category: 'Defending', defaultOp: '>=', defaultVal: 0.5, unit: '/90' },
-  { field: 'pressure_accuracy', label: 'Press Success %', category: 'Defending', defaultOp: '>=', defaultVal: 25.0, unit: '%' },
-  { field: 'pressure_efficiency', label: 'Pressure Efficiency', category: 'Defending', defaultOp: '>=', defaultVal: 0.25, unit: '' },
+  { field: 'clearance_per_aerial', label: 'Clearances per Aerial Ratio', category: 'Defending', defaultOp: '>=', defaultVal: 0.5, unit: '' },
+  { field: 'mistakes_leading_to_goals_per90', label: 'Mistakes Leading to Goals / 90', category: 'Defending', defaultOp: '<=', defaultVal: 0.05, unit: '/90' },
+
+  // Pressing & Discipline
+  { field: 'pressures_attempted_per90', label: 'Pressures Attempted / 90', category: 'Pressing & Discipline', defaultOp: '>=', defaultVal: 12.0, unit: '/90' },
+  { field: 'pressures_completed_per90', label: 'Pressures Completed / 90', category: 'Pressing & Discipline', defaultOp: '>=', defaultVal: 3.5, unit: '/90' },
+  { field: 'pressure_accuracy', label: 'Press Success %', category: 'Pressing & Discipline', defaultOp: '>=', defaultVal: 25.0, unit: '%' },
+  { field: 'high_press_load', label: 'High Press Load Index', category: 'Pressing & Discipline', defaultOp: '>=', defaultVal: 8.0, unit: '' },
+  { field: 'fouls_made_per90', label: 'Fouls Committed / 90', category: 'Pressing & Discipline', defaultOp: '<=', defaultVal: 1.5, unit: '/90' },
+  { field: 'fouls_against_per90', label: 'Fouls Drawn / 90', category: 'Pressing & Discipline', defaultOp: '>=', defaultVal: 1.5, unit: '/90' },
+  { field: 'fouls_won_net', label: 'Net Fouls Drawn / 90', category: 'Pressing & Discipline', defaultOp: '>=', defaultVal: 0.5, unit: '/90' },
+  { field: 'yellow_cards_per90', label: 'Yellow Cards / 90', category: 'Pressing & Discipline', defaultOp: '<=', defaultVal: 0.25, unit: '/90' },
+  { field: 'red_cards_per90', label: 'Red Cards / 90', category: 'Pressing & Discipline', defaultOp: '<=', defaultVal: 0.02, unit: '/90' },
+  { field: 'discipline_index', label: 'Discipline Penalty Index', category: 'Pressing & Discipline', defaultOp: '<=', defaultVal: 2.0, unit: '' },
+  { field: 'cards_per_foul', label: 'Cards per Foul Ratio', category: 'Pressing & Discipline', defaultOp: '<=', defaultVal: 0.15, unit: '' },
+  { field: 'foul_per_duel', label: 'Fouls per Duel Ratio', category: 'Pressing & Discipline', defaultOp: '<=', defaultVal: 0.25, unit: '' },
+  { field: 'foul_per_tackle', label: 'Fouls per Tackle Ratio', category: 'Pressing & Discipline', defaultOp: '<=', defaultVal: 0.80, unit: '' },
 
   // Physical & Aerial
+  { field: 'headers_attempted_per90', label: 'Headers Attempted / 90', category: 'Physical & Aerial', defaultOp: '>=', defaultVal: 4.0, unit: '/90' },
   { field: 'aerial_duels_won_per90', label: 'Aerial Duels Won / 90', category: 'Physical & Aerial', defaultOp: '>=', defaultVal: 2.5, unit: '/90' },
   { field: 'heading_accuracy', label: 'Heading Accuracy %', category: 'Physical & Aerial', defaultOp: '>=', defaultVal: 0.50, unit: '%' },
+  { field: 'key_headers_per90', label: 'Key Headers / 90', category: 'Physical & Aerial', defaultOp: '>=', defaultVal: 0.50, unit: '/90' },
   { field: 'sprints_per_km', label: 'Sprints per km (Intensity)', category: 'Physical & Aerial', defaultOp: '>=', defaultVal: 0.60, unit: '/km' },
   { field: 'sprints_per90', label: 'Sprints / 90', category: 'Physical & Aerial', defaultOp: '>=', defaultVal: 15.0, unit: '/90' },
   { field: 'distance_covered_km_per90', label: 'Distance Covered / 90', category: 'Physical & Aerial', defaultOp: '>=', defaultVal: 11.0, unit: 'km' },
-  { field: 'high_press_load', label: 'High Press Load Index', category: 'Physical & Aerial', defaultOp: '>=', defaultVal: 8.0, unit: '' },
-  { field: 'fouls_won_net', label: 'Net Fouls Drawn / 90', category: 'Physical & Aerial', defaultOp: '>=', defaultVal: 0.5, unit: '/90' },
-  { field: 'cards_per_foul', label: 'Cards per Foul Ratio', category: 'Physical & Aerial', defaultOp: '<=', defaultVal: 0.15, unit: '' },
-  { field: 'foul_per_duel', label: 'Fouls per Duel Ratio', category: 'Physical & Aerial', defaultOp: '<=', defaultVal: 0.25, unit: '' },
+
+  // League-Adjusted & Context
+  { field: 'goals_per90_adj', label: 'League-Adj Goals / 90', category: 'League-Adj & Context', defaultOp: '>=', defaultVal: 0.25, unit: '/90' },
+  { field: 'xGoals_per90_adj', label: 'League-Adj xG / 90', category: 'League-Adj & Context', defaultOp: '>=', defaultVal: 0.25, unit: '/90' },
+  { field: 'non_penalty_xGoals_per90_adj', label: 'League-Adj NP-xG / 90', category: 'League-Adj & Context', defaultOp: '>=', defaultVal: 0.25, unit: '/90' },
+  { field: 'xAssists_per90_adj', label: 'League-Adj xA / 90', category: 'League-Adj & Context', defaultOp: '>=', defaultVal: 0.15, unit: '/90' },
+  { field: 'npxg_plus_xa_per90_adj', label: 'League-Adj NP-xGI / 90', category: 'League-Adj & Context', defaultOp: '>=', defaultVal: 0.35, unit: '/90' },
+  { field: 'on_pitch_goal_diff_per90', label: 'On-Pitch Goal Diff / 90', category: 'League-Adj & Context', defaultOp: '>=', defaultVal: 0.20, unit: '/90' },
+  { field: 'on_pitch_gd_shrunk', label: 'Shrunk On-Pitch Goal Diff / 90', category: 'League-Adj & Context', defaultOp: '>=', defaultVal: 0.15, unit: '/90' },
 ];
 
 // Goalkeeper Metric Catalog - comprehensive catalog of all table columns & metrics
@@ -422,7 +498,17 @@ const GK_PRESETS: Record<string, { label: string; filters: ScreenerFilter[]; def
   },
 };
 
-const OUTFIELD_TABS = ['Overview', 'Attacking', 'Creation', 'Defending', 'Physical', 'Valuation'];
+const OUTFIELD_TABS = [
+  'Overview',
+  'Attacking',
+  'Creation',
+  'Crossing & Retention',
+  'Defending',
+  'Pressing & Discipline',
+  'Physical',
+  'League-Adj & Context',
+  'Valuation',
+];
 const GK_TABS = ['Overview', 'Shot Stopping', 'Handling & Sweeping', 'Distribution', 'Valuation'];
 
 function ScreenerContent() {
@@ -695,13 +781,17 @@ function ScreenerContent() {
   // Save edit filter
   const handleSaveEditFilter = () => {
     if (editingFilterIdx === null) return;
-    const num = parseFloat(editVal);
-    if (!isNaN(num)) {
+    const currentFilter = activeFilters[editingFilterIdx];
+    const stringFields = new Set(['data_freshness', 'contracted', 'league', 'club_name', 'position']);
+    const isStringField = stringFields.has(currentFilter.field);
+    const parsedValue = isStringField ? editVal.trim() : parseFloat(editVal);
+
+    if (isStringField ? String(parsedValue).length > 0 : !isNaN(parsedValue as number)) {
       const updated = [...activeFilters];
       updated[editingFilterIdx] = {
-        ...updated[editingFilterIdx],
-        operator: editOp as any,
-        value: num,
+        ...currentFilter,
+        operator: editOp as ScreenerFilter['operator'],
+        value: parsedValue,
       };
       setActiveFilters(updated);
     }
@@ -763,13 +853,13 @@ function ScreenerContent() {
           background: isSorted
             ? 'rgba(251, 191, 36, 0.08)'
             : hasFilter
-            ? (isGK ? 'rgba(16, 185, 129, 0.08)' : 'rgba(56, 189, 248, 0.08)')
-            : undefined,
+              ? (isGK ? 'rgba(16, 185, 129, 0.08)' : 'rgba(56, 189, 248, 0.08)')
+              : undefined,
           borderBottom: isSorted
             ? '2px solid #fbbf24'
             : hasFilter
-            ? (isGK ? '2px solid #10b981' : '2px solid #38bdf8')
-            : undefined,
+              ? (isGK ? '2px solid #10b981' : '2px solid #38bdf8')
+              : undefined,
           minWidth: minWidth,
           userSelect: 'none',
           transition: 'all 0.15s ease',
@@ -863,41 +953,65 @@ function ScreenerContent() {
     if (players.length === 0) return;
     const headers = isGK
       ? ['Player', 'Freshness', 'Club', 'League', 'Age', 'Minutes', 'Value (£M)', 'Wage (£k)', 'xG Prevented/90', 'Save %', 'Shot-Stop Delta', 'Hold Rate %', 'Sweeper Index', 'Pass Acc %']
-      : ['Player', 'Freshness', 'Position', 'Club', 'League', 'Age', 'Minutes', 'Value (£M)', 'Wage (£k)', 'NP-xG/90', 'xA/90', 'NP-xG+xA/90', 'Prog Passes/90', 'Def Actions/90'];
+      : [
+          'Player', 'Freshness', 'Position', 'Club', 'League', 'League Coef', 'Contracted', 'Age', 'Minutes',
+          'Value (£M)', 'Wage (£k)', 'Cost/xGI', 'xGI/£M', 'Value Gap',
+          'Goals/90', 'xG/90', 'NP-xG/90', 'Assists/90', 'xA/90', 'NP-xG+xA/90', 'Adj NP-xGI/90',
+          'Prog Passes/90', 'Prog Actions/90', 'Key Passes/90', 'Completed Crosses/90', 'Net Ball Security',
+          'Def Actions/90', 'Duels Won/90', 'Aerials Won/90', 'Press Acc %', 'Discipline Index', 'On-Pitch GD (Shrunk)',
+        ];
 
     const rows = players.map((p) =>
       isGK
         ? [
-            `"${p.player_name}"`,
-            `"${p.data_freshness || 'Fresh'}"`,
-            `"${p.club_name}"`,
-            `"${p.league}"`,
-            p.age,
-            p.minutes_played,
-            p.transfer_value_m || 0,
-            p.wage_per_week_k || 0,
-            p.xGoals_prevented_per90 || 0,
-            p.saves_percentage || 0,
-            p.shot_stopping_delta || 0,
-            p.hold_rate_pct || 0,
-            p.sweeper_index || 0,
-            p.pass_accuracy || 0,
-          ]
+          `"${p.player_name}"`,
+          `"${p.data_freshness || 'Fresh'}"`,
+          `"${p.club_name}"`,
+          `"${p.league}"`,
+          p.age,
+          p.minutes_played,
+          p.transfer_value_m || 0,
+          p.wage_per_week_k || 0,
+          p.xGoals_prevented_per90 || 0,
+          p.saves_percentage || 0,
+          p.shot_stopping_delta || 0,
+          p.hold_rate_pct || 0,
+          p.sweeper_index || 0,
+          p.pass_accuracy || 0,
+        ]
         : [
             `"${p.player_name}"`,
             `"${p.data_freshness || 'Fresh'}"`,
             `"${p.position}"`,
             `"${p.club_name}"`,
             `"${p.league}"`,
+            p.league_difficulty_coef ?? 1,
+            `"${p.contracted || ''}"`,
             p.age,
             p.minutes_played,
-            p.transfer_value_m || 0,
-            p.wage_per_week_k || 0,
-            p.non_penalty_xGoals_per90 || 0,
-            p.xAssits_per90 || 0,
-            p.npxg_plus_xa_per90 || 0,
-            p.progressive_passes_per90 || 0,
-            p.defensive_actions_per90 || 0,
+            p.transfer_value_m ?? '',
+            p.wage_per_week_k ?? '',
+            p.cost_per_xgi ?? '',
+            p.xgi_per_cost_m ?? '',
+            p.value_gap ?? '',
+            p.goals_per90 ?? 0,
+            p.xGoals_per90 ?? 0,
+            p.non_penalty_xGoals_per90 ?? 0,
+            p.assists_per90 ?? 0,
+            (p.xAssists_per90 ?? p.xAssits_per90) ?? 0,
+            p.npxg_plus_xa_per90 ?? 0,
+            p.npxg_plus_xa_per90_adj ?? 0,
+            p.progressive_passes_per90 ?? 0,
+            p.progressive_actions_per90 ?? 0,
+            p.open_play_key_passes_per90 ?? 0,
+            p.completed_crosses_per90 ?? 0,
+            p.net_ball_security ?? 0,
+            p.defensive_actions_per90 ?? 0,
+            p.duels_won_per90 ?? 0,
+            p.aerial_duels_won_per90 ?? 0,
+            p.pressure_accuracy ?? 0,
+            p.discipline_index ?? 0,
+            p.on_pitch_gd_shrunk ?? 0,
           ]
     );
 
@@ -1433,35 +1547,88 @@ function ScreenerContent() {
                   cursor: 'pointer',
                 }}
               >
-                <option value=">=" style={{ background: '#121827' }}>&gt;= (At least)</option>
-                <option value="<=" style={{ background: '#121827' }}>&lt;= (At most)</option>
-                <option value=">" style={{ background: '#121827' }}>&gt; (Greater than)</option>
-                <option value="<" style={{ background: '#121827' }}>&lt; (Less than)</option>
-                <option value="=" style={{ background: '#121827' }}>= (Exactly)</option>
+                {['contracted', 'league', 'club_name', 'data_freshness'].includes(activeFilters[editingFilterIdx].field) ? (
+                  <>
+                    <option value="=" style={{ background: '#121827' }}>= (Exact match)</option>
+                    {activeFilters[editingFilterIdx].field !== 'data_freshness' && (
+                      <option value="like" style={{ background: '#121827' }}>Contains (LIKE)</option>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <option value=">=" style={{ background: '#121827' }}>&gt;= (At least)</option>
+                    <option value="<=" style={{ background: '#121827' }}>&lt;= (At most)</option>
+                    <option value=">" style={{ background: '#121827' }}>&gt; (Greater than)</option>
+                    <option value="<" style={{ background: '#121827' }}>&lt; (Less than)</option>
+                    <option value="=" style={{ background: '#121827' }}>= (Exactly)</option>
+                  </>
+                )}
               </select>
 
               <div style={{ flex: 1, position: 'relative' }}>
-                <input
-                  type="number"
-                  step="any"
-                  autoFocus
-                  value={editVal}
-                  onChange={(e) => setEditVal(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSaveEditFilter();
-                  }}
-                  style={{
-                    width: '100%',
-                    background: 'rgba(255, 255, 255, 0.08)',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    borderRadius: '8px',
-                    color: '#fff',
-                    padding: '0.55rem 0.75rem',
-                    fontSize: '0.95rem',
-                    fontWeight: 700,
-                    outline: 'none',
-                  }}
-                />
+                {activeFilters[editingFilterIdx].field === 'data_freshness' ? (
+                  <select
+                    value={editVal}
+                    onChange={(e) => setEditVal(e.target.value)}
+                    style={{
+                      width: '100%',
+                      background: 'rgba(255, 255, 255, 0.08)',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
+                      borderRadius: '8px',
+                      color: '#fff',
+                      padding: '0.55rem 0.75rem',
+                      fontSize: '0.95rem',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <option value="Fresh" style={{ background: '#121827' }}>Fresh</option>
+                    <option value="Stale" style={{ background: '#121827' }}>Stale</option>
+                    <option value="New" style={{ background: '#121827' }}>New</option>
+                  </select>
+                ) : ['contracted', 'league', 'club_name'].includes(activeFilters[editingFilterIdx].field) ? (
+                  <input
+                    type="text"
+                    autoFocus
+                    value={editVal}
+                    onChange={(e) => setEditVal(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveEditFilter();
+                    }}
+                    style={{
+                      width: '100%',
+                      background: 'rgba(255, 255, 255, 0.08)',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
+                      borderRadius: '8px',
+                      color: '#fff',
+                      padding: '0.55rem 0.75rem',
+                      fontSize: '0.95rem',
+                      fontWeight: 700,
+                      outline: 'none',
+                    }}
+                  />
+                ) : (
+                  <input
+                    type="number"
+                    step="any"
+                    autoFocus
+                    value={editVal}
+                    onChange={(e) => setEditVal(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveEditFilter();
+                    }}
+                    style={{
+                      width: '100%',
+                      background: 'rgba(255, 255, 255, 0.08)',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
+                      borderRadius: '8px',
+                      color: '#fff',
+                      padding: '0.55rem 0.75rem',
+                      fontSize: '0.95rem',
+                      fontWeight: 700,
+                      outline: 'none',
+                    }}
+                  />
+                )}
               </div>
             </div>
 
@@ -1855,18 +2022,25 @@ function ScreenerContent() {
                   {renderSortTh('progressive_passes_per90', 'PrPass/90')}
                   {renderSortTh('defensive_actions_per90', 'DefAct/90')}
                   {renderSortTh('cost_per_xgi', 'Cost/xGI')}
+                  {renderSortTh('value_gap', 'Value Gap')}
                 </>
               )}
 
               {!isGK && activeTab === 'Attacking' && (
                 <>
                   {renderSortTh('goals_per90', 'Goals/90')}
-                  {renderSortTh('goals_minus_xg_per90', 'Goals-xG (Shrunk)')}
+                  {renderSortTh('xGoals_per90', 'xG/90')}
                   {renderSortTh('non_penalty_xGoals_per90', 'NP-xG/90')}
+                  {renderSortTh('goals_minus_xg_per90', 'Goals-xG (Shrunk)')}
+                  {renderSortTh('goal_threat_share', 'Threat Share')}
                   {renderSortTh('shots_per90', 'Shots/90')}
+                  {renderSortTh('xGoals_per_shot', 'xG/Shot')}
                   {renderSortTh('npxg_per_shot', 'NP-xG/Shot')}
+                  {renderSortTh('box_presence_proxy', 'Box Presence')}
                   {renderSortTh('shot_on_target_rate', 'SoT %')}
                   {renderSortTh('conversion_rate', 'Conv %')}
+                  {renderSortTh('shots_outside_box_ratio', 'Out-Box %')}
+                  {renderSortTh('long_range_goal_share', 'Long Goal %')}
                 </>
               )}
 
@@ -1874,11 +2048,37 @@ function ScreenerContent() {
                 <>
                   {renderSortTh('assists_per90', 'Assists/90')}
                   {renderSortTh('xAssists_per90', 'xA/90')}
+                  {renderSortTh('assist_luck_shrunk', 'Assist Luck')}
+                  {renderSortTh('chances_created_per90', 'Chances/90')}
+                  {renderSortTh('open_play_key_passes_per90', 'OP KeyPass/90')}
+                  {renderSortTh('chance_creation_per_pass_pct', 'Create/Pass %')}
+                  {renderSortTh('xa_per_op_kp', 'xA/OP-KP')}
+                  {renderSortTh('assists_per_op_kp', 'A/OP-KP')}
                   {renderSortTh('progressive_passes_per90', 'PrPass/90')}
                   {renderSortTh('progressive_actions_per90', 'PrActions/90')}
-                  {renderSortTh('open_play_key_passes_per90', 'KeyPass/90')}
-                  {renderSortTh('completed_crosses_per90', 'Cross/90')}
+                  {renderSortTh('completed_passes_per90', 'CompPass/90')}
+                  {renderSortTh('passes_attempted_per90', 'PassAtt/90')}
+                  {renderSortTh('pass_accuracy', 'Pass %')}
+                </>
+              )}
+
+              {!isGK && activeTab === 'Crossing & Retention' && (
+                <>
+                  {renderSortTh('crosses_attempted_per90', 'Cross Att/90')}
+                  {renderSortTh('cross_accuracy', 'Cross %')}
+                  {renderSortTh('completed_crosses_per90', 'Comp Cross/90')}
+                  {renderSortTh('open_play_crosses_attempted_per90', 'OP Cross Att/90')}
+                  {renderSortTh('open_play_cross_accuracy', 'OP Cross %')}
+                  {renderSortTh('open_play_completed_crosses_per90', 'OP Cross/90')}
+                  {renderSortTh('crosses_share_of_creation', 'Cross Share')}
+                  {renderSortTh('prog_rate_per_pass', 'Prog Rate %')}
+                  {renderSortTh('progressive_share_of_actions', 'Prog Share')}
+                  {renderSortTh('dribbles_made_per90', 'Dribbles/90')}
+                  {renderSortTh('turnover_rate', 'Turnover %')}
                   {renderSortTh('net_ball_security', 'Net Security')}
+                  {renderSortTh('possession_won_per90', 'Poss Won/90')}
+                  {renderSortTh('possession_lost_per90', 'Poss Lost/90')}
+                  {renderSortTh('possession_differential', 'Poss Diff/90')}
                 </>
               )}
 
@@ -1886,21 +2086,61 @@ function ScreenerContent() {
                 <>
                   {renderSortTh('defensive_actions_per90', 'DefAct/90')}
                   {renderSortTh('non_clearance_def_actions_per90', 'Non-Clr DefAct')}
+                  {renderSortTh('reactive_vs_positional', 'React/Pos')}
                   {renderSortTh('duels_won_per90', 'Duels Won/90')}
+                  {renderSortTh('tackles_attempted_per90', 'Tck Att/90')}
                   {renderSortTh('tackle_accuracy', 'Tck %')}
+                  {renderSortTh('key_tackles_per90', 'Key Tck/90')}
                   {renderSortTh('interceptions_per90', 'Int/90')}
+                  {renderSortTh('blocks_per90', 'Blocks/90')}
+                  {renderSortTh('shots_blocked_per90', 'Shots Blk/90')}
+                  {renderSortTh('clearances_per90', 'Clr/90')}
+                  {renderSortTh('clearance_per_aerial', 'Clr/Aerial')}
+                  {renderSortTh('mistakes_leading_to_goals_per90', 'Errors/90')}
+                </>
+              )}
+
+              {!isGK && activeTab === 'Pressing & Discipline' && (
+                <>
+                  {renderSortTh('pressures_attempted_per90', 'Press Att/90')}
+                  {renderSortTh('pressures_completed_per90', 'Press Comp/90')}
                   {renderSortTh('pressure_accuracy', 'Press Acc %')}
+                  {renderSortTh('high_press_load', 'Press Load')}
+                  {renderSortTh('fouls_made_per90', 'Fouls Made/90')}
+                  {renderSortTh('fouls_against_per90', 'Fouls Drawn/90')}
+                  {renderSortTh('fouls_won_net', 'Net Fouls/90')}
+                  {renderSortTh('yellow_cards_per90', 'Yellows/90')}
+                  {renderSortTh('red_cards_per90', 'Reds/90')}
+                  {renderSortTh('discipline_index', 'Disc Index')}
+                  {renderSortTh('cards_per_foul', 'Cards/Foul')}
+                  {renderSortTh('foul_per_duel', 'Fouls/Duel')}
+                  {renderSortTh('foul_per_tackle', 'Fouls/Tackle')}
                 </>
               )}
 
               {!isGK && activeTab === 'Physical' && (
                 <>
+                  {renderSortTh('headers_attempted_per90', 'Hdr Att/90')}
                   {renderSortTh('aerial_duels_won_per90', 'Aerial Won/90')}
                   {renderSortTh('heading_accuracy', 'Hdr %')}
+                  {renderSortTh('key_headers_per90', 'Key Hdr/90')}
+                  {renderSortTh('sprints_per90', 'Sprints/90')}
                   {renderSortTh('sprints_per_km', 'Sprints/km')}
-                  {renderSortTh('high_press_load', 'Press Load')}
-                  {renderSortTh('fouls_won_net', 'Net Fouls')}
                   {renderSortTh('distance_covered_km_per90', 'Dist km/90')}
+                </>
+              )}
+
+              {!isGK && activeTab === 'League-Adj & Context' && (
+                <>
+                  {renderSortTh('league_difficulty_coef', 'League Coef')}
+                  {renderSortTh('goals_per90_adj', 'Adj Goals/90')}
+                  {renderSortTh('xGoals_per90_adj', 'Adj xG/90')}
+                  {renderSortTh('non_penalty_xGoals_per90_adj', 'Adj NP-xG/90')}
+                  {renderSortTh('xAssists_per90_adj', 'Adj xA/90')}
+                  {renderSortTh('npxg_plus_xa_per90_adj', 'Adj NP-xGI/90')}
+                  {renderSortTh('on_pitch_goal_diff_per90', 'On-Pitch GD/90')}
+                  {renderSortTh('on_pitch_gd_shrunk', 'Shrunk GD/90')}
+                  {renderSortTh('contracted', 'Contracted')}
                 </>
               )}
 
@@ -1912,6 +2152,7 @@ function ScreenerContent() {
                   {!isGK && renderSortTh('xgi_per_cost_m', 'xGI / £M')}
                   {renderSortTh('value_gap', 'Value Gap')}
                   {renderSortTh('league_difficulty_coef', 'League Coef')}
+                  {!isGK && renderSortTh('contracted', 'Contracted')}
                 </>
               )}
 
@@ -2188,12 +2429,25 @@ function ScreenerContent() {
                       <td style={getTdSortStyle('cost_per_xgi', '#34d399')} className="mono-number">
                         {p.cost_per_xgi ? `£${(p.cost_per_xgi / 1000).toFixed(1)}k` : '-'}
                       </td>
+                      <td
+                        style={getTdSortStyle(
+                          'value_gap',
+                          (p.value_gap || 0) >= 40 ? '#34d399' : (p.value_gap || 0) > 0 ? '#fbbf24' : '#fb7185'
+                        )}
+                        className="mono-number"
+                      >
+                        {p.value_gap !== undefined && p.value_gap !== null ? (p.value_gap > 0 ? `+${p.value_gap.toFixed(1)}` : p.value_gap.toFixed(1)) : '-'}
+                      </td>
                     </>
                   )}
 
                   {!isGK && activeTab === 'Attacking' && (
                     <>
                       <td style={getTdSortStyle('goals_per90')} className="mono-number">{p.goals_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('xGoals_per90')} className="mono-number">{p.xGoals_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('non_penalty_xGoals_per90', '#fbbf24')} className="mono-number">
+                        {p.non_penalty_xGoals_per90?.toFixed(2) || '0.00'}
+                      </td>
                       <td
                         style={getTdSortStyle(
                           'goals_minus_xg_per90',
@@ -2201,20 +2455,28 @@ function ScreenerContent() {
                         )}
                         className="mono-number"
                       >
-                        {p.goals_minus_xg_per90 !== undefined
+                        {p.goals_minus_xg_per90 !== undefined && p.goals_minus_xg_per90 !== null
                           ? (p.goals_minus_xg_per90 > 0 ? `+${p.goals_minus_xg_per90.toFixed(2)}` : p.goals_minus_xg_per90.toFixed(2))
                           : '0.00'}
                       </td>
-                      <td style={getTdSortStyle('non_penalty_xGoals_per90', '#fbbf24')} className="mono-number">
-                        {p.non_penalty_xGoals_per90?.toFixed(2) || '0.00'}
+                      <td style={getTdSortStyle('goal_threat_share')} className="mono-number">
+                        {p.goal_threat_share !== undefined && p.goal_threat_share !== null ? `${Math.round(p.goal_threat_share * 100)}%` : '-'}
                       </td>
                       <td style={getTdSortStyle('shots_per90')} className="mono-number">{p.shots_per90?.toFixed(2) || '0.00'}</td>
-                      <td style={getTdSortStyle('npxg_per_shot')} className="mono-number">{p.npxg_per_shot?.toFixed(2) || p.xGoals_per_shot?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('xGoals_per_shot')} className="mono-number">{p.xGoals_per_shot?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('npxg_per_shot')} className="mono-number">{p.npxg_per_shot?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('box_presence_proxy', '#38bdf8')} className="mono-number">{p.box_presence_proxy?.toFixed(2) || '-'}</td>
                       <td style={getTdSortStyle('shot_on_target_rate')} className="mono-number">
-                        {p.shot_on_target_rate ? `${Math.round(p.shot_on_target_rate * 100)}%` : '-'}
+                        {p.shot_on_target_rate !== undefined && p.shot_on_target_rate !== null ? `${Math.round(p.shot_on_target_rate * 100)}%` : '-'}
                       </td>
                       <td style={getTdSortStyle('conversion_rate')} className="mono-number">
-                        {p.conversion_rate ? `${Math.round(p.conversion_rate * 100)}%` : '-'}
+                        {p.conversion_rate !== undefined && p.conversion_rate !== null ? `${Math.round(p.conversion_rate * 100)}%` : '-'}
+                      </td>
+                      <td style={getTdSortStyle('shots_outside_box_ratio')} className="mono-number">
+                        {p.shots_outside_box_ratio !== undefined && p.shots_outside_box_ratio !== null ? `${Math.round(p.shots_outside_box_ratio * 100)}%` : '-'}
+                      </td>
+                      <td style={getTdSortStyle('long_range_goal_share')} className="mono-number">
+                        {p.long_range_goal_share !== undefined && p.long_range_goal_share !== null ? `${Math.round(p.long_range_goal_share * 100)}%` : '-'}
                       </td>
                     </>
                   )}
@@ -2223,14 +2485,63 @@ function ScreenerContent() {
                     <>
                       <td style={getTdSortStyle('assists_per90')} className="mono-number">{p.assists_per90?.toFixed(2) || '0.00'}</td>
                       <td style={getTdSortStyle('xAssists_per90', '#38bdf8')} className="mono-number">
-                        {(p.xAssists_per90 || p.xAssits_per90)?.toFixed(2) || '0.00'}
+                        {(p.xAssists_per90 ?? p.xAssits_per90)?.toFixed(2) || '0.00'}
                       </td>
+                      <td
+                        style={getTdSortStyle(
+                          'assist_luck_shrunk',
+                          (p.assist_luck_shrunk || 0) >= 0 ? '#34d399' : '#fb7185'
+                        )}
+                        className="mono-number"
+                      >
+                        {p.assist_luck_shrunk !== undefined && p.assist_luck_shrunk !== null
+                          ? (p.assist_luck_shrunk > 0 ? `+${p.assist_luck_shrunk.toFixed(2)}` : p.assist_luck_shrunk.toFixed(2))
+                          : '-'}
+                      </td>
+                      <td style={getTdSortStyle('chances_created_per90')} className="mono-number">{p.chances_created_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('open_play_key_passes_per90')} className="mono-number">{p.open_play_key_passes_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('chance_creation_per_pass_pct')} className="mono-number">
+                        {p.chance_creation_per_pass_pct !== undefined && p.chance_creation_per_pass_pct !== null ? `${p.chance_creation_per_pass_pct.toFixed(1)}%` : '-'}
+                      </td>
+                      <td style={getTdSortStyle('xa_per_op_kp')} className="mono-number">{p.xa_per_op_kp?.toFixed(2) || '-'}</td>
+                      <td style={getTdSortStyle('assists_per_op_kp')} className="mono-number">{p.assists_per_op_kp?.toFixed(2) || '-'}</td>
                       <td style={getTdSortStyle('progressive_passes_per90')} className="mono-number">{p.progressive_passes_per90?.toFixed(2) || '0.00'}</td>
                       <td style={getTdSortStyle('progressive_actions_per90', '#a78bfa')} className="mono-number">
                         {p.progressive_actions_per90?.toFixed(2) || p.progressive_passes_per90?.toFixed(2) || '0.00'}
                       </td>
-                      <td style={getTdSortStyle('open_play_key_passes_per90')} className="mono-number">{p.open_play_key_passes_per90?.toFixed(2) || '0.00'}</td>
-                      <td style={getTdSortStyle('completed_crosses_per90')} className="mono-number">{p.completed_crosses_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('completed_passes_per90')} className="mono-number">{p.completed_passes_per90?.toFixed(1) || '0.0'}</td>
+                      <td style={getTdSortStyle('passes_attempted_per90')} className="mono-number">{p.passes_attempted_per90?.toFixed(1) || '0.0'}</td>
+                      <td style={getTdSortStyle('pass_accuracy')} className="mono-number">
+                        {p.pass_accuracy !== undefined && p.pass_accuracy !== null ? `${Math.round(p.pass_accuracy * 100)}%` : '-'}
+                      </td>
+                    </>
+                  )}
+
+                  {!isGK && activeTab === 'Crossing & Retention' && (
+                    <>
+                      <td style={getTdSortStyle('crosses_attempted_per90')} className="mono-number">{p.crosses_attempted_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('cross_accuracy')} className="mono-number">
+                        {p.cross_accuracy !== undefined && p.cross_accuracy !== null ? `${Math.round(p.cross_accuracy * 100)}%` : '-'}
+                      </td>
+                      <td style={getTdSortStyle('completed_crosses_per90', '#38bdf8')} className="mono-number">{p.completed_crosses_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('open_play_crosses_attempted_per90')} className="mono-number">{p.open_play_crosses_attempted_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('open_play_cross_accuracy')} className="mono-number">
+                        {p.open_play_cross_accuracy !== undefined && p.open_play_cross_accuracy !== null ? `${Math.round(p.open_play_cross_accuracy * 100)}%` : '-'}
+                      </td>
+                      <td style={getTdSortStyle('open_play_completed_crosses_per90')} className="mono-number">{p.open_play_completed_crosses_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('crosses_share_of_creation')} className="mono-number">
+                        {p.crosses_share_of_creation !== undefined && p.crosses_share_of_creation !== null ? `${Math.round(p.crosses_share_of_creation * 100)}%` : '-'}
+                      </td>
+                      <td style={getTdSortStyle('prog_rate_per_pass')} className="mono-number">
+                        {p.prog_rate_per_pass !== undefined && p.prog_rate_per_pass !== null ? `${p.prog_rate_per_pass.toFixed(1)}%` : '-'}
+                      </td>
+                      <td style={getTdSortStyle('progressive_share_of_actions')} className="mono-number">
+                        {p.progressive_share_of_actions !== undefined && p.progressive_share_of_actions !== null ? `${(p.progressive_share_of_actions * 100).toFixed(1)}%` : '-'}
+                      </td>
+                      <td style={getTdSortStyle('dribbles_made_per90')} className="mono-number">{p.dribbles_made_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('turnover_rate')} className="mono-number">
+                        {p.turnover_rate !== undefined && p.turnover_rate !== null ? `${(p.turnover_rate * 100).toFixed(1)}%` : '-'}
+                      </td>
                       <td
                         style={getTdSortStyle(
                           'net_ball_security',
@@ -2238,9 +2549,22 @@ function ScreenerContent() {
                         )}
                         className="mono-number"
                       >
-                        {p.net_ball_security !== undefined
+                        {p.net_ball_security !== undefined && p.net_ball_security !== null
                           ? (p.net_ball_security > 0 ? `+${p.net_ball_security.toFixed(1)}` : p.net_ball_security.toFixed(1))
-                          : (p.pass_accuracy ? `${Math.round(p.pass_accuracy * 100)}%` : '-')}
+                          : '-'}
+                      </td>
+                      <td style={getTdSortStyle('possession_won_per90')} className="mono-number">{p.possession_won_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('possession_lost_per90')} className="mono-number">{p.possession_lost_per90?.toFixed(2) || '0.00'}</td>
+                      <td
+                        style={getTdSortStyle(
+                          'possession_differential',
+                          (p.possession_differential || 0) >= 0 ? '#34d399' : '#fb7185'
+                        )}
+                        className="mono-number"
+                      >
+                        {p.possession_differential !== undefined && p.possession_differential !== null
+                          ? (p.possession_differential > 0 ? `+${p.possession_differential.toFixed(2)}` : p.possession_differential.toFixed(2))
+                          : '-'}
                       </td>
                     </>
                   )}
@@ -2253,33 +2577,46 @@ function ScreenerContent() {
                       <td style={getTdSortStyle('non_clearance_def_actions_per90', '#f43f5e')} className="mono-number">
                         {p.non_clearance_def_actions_per90?.toFixed(2) || p.defensive_actions_per90?.toFixed(2) || '0.00'}
                       </td>
+                      <td style={getTdSortStyle('reactive_vs_positional')} className="mono-number">
+                        {p.reactive_vs_positional !== undefined && p.reactive_vs_positional !== null ? p.reactive_vs_positional.toFixed(2) : '-'}
+                      </td>
                       <td style={getTdSortStyle('duels_won_per90', '#34d399')} className="mono-number">
                         {p.duels_won_per90?.toFixed(2) || '-'}
                       </td>
+                      <td style={getTdSortStyle('tackles_attempted_per90')} className="mono-number">{p.tackles_attempted_per90?.toFixed(2) || '0.00'}</td>
                       <td style={getTdSortStyle('tackle_accuracy')} className="mono-number">
-                        {p.tackle_accuracy ? `${Math.round(p.tackle_accuracy * 100)}%` : '-'}
+                        {p.tackle_accuracy !== undefined && p.tackle_accuracy !== null ? `${Math.round(p.tackle_accuracy * 100)}%` : '-'}
                       </td>
+                      <td style={getTdSortStyle('key_tackles_per90')} className="mono-number">{p.key_tackles_per90?.toFixed(2) || '0.00'}</td>
                       <td style={getTdSortStyle('interceptions_per90')} className="mono-number">{p.interceptions_per90?.toFixed(2) || '0.00'}</td>
-                      <td style={getTdSortStyle('pressure_accuracy')} className="mono-number">
-                        {p.pressure_accuracy ? `${Math.round(p.pressure_accuracy)}%` : (p.pressure_efficiency ? `${Math.round(p.pressure_efficiency * 100)}%` : '-')}
+                      <td style={getTdSortStyle('blocks_per90')} className="mono-number">{p.blocks_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('shots_blocked_per90')} className="mono-number">{p.shots_blocked_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('clearances_per90')} className="mono-number">{p.clearances_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('clearance_per_aerial')} className="mono-number">{p.clearance_per_aerial?.toFixed(2) || '-'}</td>
+                      <td
+                        style={getTdSortStyle(
+                          'mistakes_leading_to_goals_per90',
+                          (p.mistakes_leading_to_goals_per90 || 0) > 0 ? '#fb7185' : 'var(--text-dim)'
+                        )}
+                        className="mono-number"
+                      >
+                        {p.mistakes_leading_to_goals_per90?.toFixed(2) || '0.00'}
                       </td>
                     </>
                   )}
 
-                  {!isGK && activeTab === 'Physical' && (
+                  {!isGK && activeTab === 'Pressing & Discipline' && (
                     <>
-                      <td style={getTdSortStyle('aerial_duels_won_per90', '#a78bfa')} className="mono-number">
-                        {p.aerial_duels_won_per90?.toFixed(2) || '0.00'}
-                      </td>
-                      <td style={getTdSortStyle('heading_accuracy')} className="mono-number">
-                        {p.heading_accuracy ? `${Math.round(p.heading_accuracy * 100)}%` : '-'}
-                      </td>
-                      <td style={getTdSortStyle('sprints_per_km', '#38bdf8')} className="mono-number">
-                        {p.sprints_per_km?.toFixed(2) || (p.sprints_per90 ? p.sprints_per90.toFixed(1) : '-')}
+                      <td style={getTdSortStyle('pressures_attempted_per90')} className="mono-number">{p.pressures_attempted_per90?.toFixed(1) || '-'}</td>
+                      <td style={getTdSortStyle('pressures_completed_per90', '#38bdf8')} className="mono-number">{p.pressures_completed_per90?.toFixed(1) || '-'}</td>
+                      <td style={getTdSortStyle('pressure_accuracy')} className="mono-number">
+                        {p.pressure_accuracy ? `${Math.round(p.pressure_accuracy)}%` : (p.pressure_efficiency ? `${Math.round(p.pressure_efficiency * 100)}%` : '-')}
                       </td>
                       <td style={getTdSortStyle('high_press_load', '#f59e0b')} className="mono-number">
                         {p.high_press_load?.toFixed(1) || '-'}
                       </td>
+                      <td style={getTdSortStyle('fouls_made_per90')} className="mono-number">{p.fouls_made_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('fouls_against_per90')} className="mono-number">{p.fouls_against_per90?.toFixed(2) || '0.00'}</td>
                       <td
                         style={getTdSortStyle(
                           'fouls_won_net',
@@ -2287,11 +2624,68 @@ function ScreenerContent() {
                         )}
                         className="mono-number"
                       >
-                        {p.fouls_won_net !== undefined
+                        {p.fouls_won_net !== undefined && p.fouls_won_net !== null
                           ? (p.fouls_won_net > 0 ? `+${p.fouls_won_net.toFixed(2)}` : p.fouls_won_net.toFixed(2))
                           : '-'}
                       </td>
+                      <td style={getTdSortStyle('yellow_cards_per90', '#fbbf24')} className="mono-number">{p.yellow_cards_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('red_cards_per90', '#fb7185')} className="mono-number">{p.red_cards_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('discipline_index')} className="mono-number">{p.discipline_index?.toFixed(2) || '-'}</td>
+                      <td style={getTdSortStyle('cards_per_foul')} className="mono-number">{p.cards_per_foul?.toFixed(2) || '-'}</td>
+                      <td style={getTdSortStyle('foul_per_duel')} className="mono-number">{p.foul_per_duel?.toFixed(2) || '-'}</td>
+                      <td style={getTdSortStyle('foul_per_tackle')} className="mono-number">{p.foul_per_tackle?.toFixed(2) || '-'}</td>
+                    </>
+                  )}
+
+                  {!isGK && activeTab === 'Physical' && (
+                    <>
+                      <td style={getTdSortStyle('headers_attempted_per90')} className="mono-number">{p.headers_attempted_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('aerial_duels_won_per90', '#a78bfa')} className="mono-number">
+                        {p.aerial_duels_won_per90?.toFixed(2) || '0.00'}
+                      </td>
+                      <td style={getTdSortStyle('heading_accuracy')} className="mono-number">
+                        {p.heading_accuracy !== undefined && p.heading_accuracy !== null ? `${Math.round(p.heading_accuracy * 100)}%` : '-'}
+                      </td>
+                      <td style={getTdSortStyle('key_headers_per90')} className="mono-number">{p.key_headers_per90?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('sprints_per90')} className="mono-number">{p.sprints_per90?.toFixed(1) || '-'}</td>
+                      <td style={getTdSortStyle('sprints_per_km', '#38bdf8')} className="mono-number">
+                        {p.sprints_per_km?.toFixed(2) || '-'}
+                      </td>
                       <td style={getTdSortStyle('distance_covered_km_per90')} className="mono-number">{p.distance_covered_km_per90?.toFixed(1) || '-'} km</td>
+                    </>
+                  )}
+
+                  {!isGK && activeTab === 'League-Adj & Context' && (
+                    <>
+                      <td style={getTdSortStyle('league_difficulty_coef')} className="mono-number">{p.league_difficulty_coef}x</td>
+                      <td style={getTdSortStyle('goals_per90_adj')} className="mono-number">{p.goals_per90_adj?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('xGoals_per90_adj')} className="mono-number">{p.xGoals_per90_adj?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('non_penalty_xGoals_per90_adj', '#fbbf24')} className="mono-number">{p.non_penalty_xGoals_per90_adj?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('xAssists_per90_adj', '#38bdf8')} className="mono-number">{p.xAssists_per90_adj?.toFixed(2) || '0.00'}</td>
+                      <td style={getTdSortStyle('npxg_plus_xa_per90_adj', '#34d399')} className="mono-number">{p.npxg_plus_xa_per90_adj?.toFixed(2) || '0.00'}</td>
+                      <td
+                        style={getTdSortStyle(
+                          'on_pitch_goal_diff_per90',
+                          (p.on_pitch_goal_diff_per90 || 0) >= 0 ? '#34d399' : '#fb7185'
+                        )}
+                        className="mono-number"
+                      >
+                        {p.on_pitch_goal_diff_per90 !== undefined && p.on_pitch_goal_diff_per90 !== null
+                          ? (p.on_pitch_goal_diff_per90 > 0 ? `+${p.on_pitch_goal_diff_per90.toFixed(2)}` : p.on_pitch_goal_diff_per90.toFixed(2))
+                          : '-'}
+                      </td>
+                      <td
+                        style={getTdSortStyle(
+                          'on_pitch_gd_shrunk',
+                          (p.on_pitch_gd_shrunk || 0) >= 0 ? '#34d399' : '#fb7185'
+                        )}
+                        className="mono-number"
+                      >
+                        {p.on_pitch_gd_shrunk !== undefined && p.on_pitch_gd_shrunk !== null
+                          ? (p.on_pitch_gd_shrunk > 0 ? `+${p.on_pitch_gd_shrunk.toFixed(2)}` : p.on_pitch_gd_shrunk.toFixed(2))
+                          : '-'}
+                      </td>
+                      <td style={getTdSortStyle('contracted')} className="mono-number">{p.contracted || '-'}</td>
                     </>
                   )}
 
@@ -2323,6 +2717,9 @@ function ScreenerContent() {
                         {p.value_gap !== undefined ? (p.value_gap > 0 ? `+${p.value_gap.toFixed(1)}` : p.value_gap.toFixed(1)) : '-'}
                       </td>
                       <td style={getTdSortStyle('league_difficulty_coef')} className="mono-number">{p.league_difficulty_coef}x</td>
+                      {!isGK && (
+                        <td style={getTdSortStyle('contracted')} className="mono-number">{p.contracted || '-'}</td>
+                      )}
                     </>
                   )}
 
@@ -2336,8 +2733,8 @@ function ScreenerContent() {
                               ? `xGP/90: ${p.xGoals_prevented_per90.toFixed(2)}`
                               : undefined
                             : p.npxg_plus_xa_per90 !== undefined
-                            ? `NP-xGI/90: ${p.npxg_plus_xa_per90.toFixed(2)}`
-                            : undefined;
+                              ? `NP-xGI/90: ${p.npxg_plus_xa_per90.toFixed(2)}`
+                              : undefined;
                           toggleShortlist({
                             player_key: p.player_key,
                             player_name: p.player_name,

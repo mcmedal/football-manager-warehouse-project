@@ -23,6 +23,7 @@ export async function GET(
       age: number;
       position: string;
       is_own_squad: number;
+      contracted?: string;
       club_name: string;
       league: string;
       league_difficulty_coef: number;
@@ -39,6 +40,7 @@ export async function GET(
         p.age,
         p.position,
         p.is_own_squad,
+        p.contracted,
         t.club_name,
         t.league,
         COALESCE(l.league_difficulty_coef, 1.00) AS league_difficulty_coef,

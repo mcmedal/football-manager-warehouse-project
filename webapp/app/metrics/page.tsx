@@ -42,6 +42,7 @@ import {
 export default function MetricsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedSurface, setSelectedSurface] = useState<string>('all');
   const [selectedGraphSlice, setSelectedGraphSlice] = useState<number>(0);
   const [pizzaMode, setPizzaMode] = useState<'pizza' | 'radar'>('pizza');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -72,11 +73,33 @@ export default function MetricsPage() {
     ];
   }, [metrics, graphs]);
 
+  const surfaces = useMemo(() => {
+    const surfaceDefs = [
+      { id: 'all', label: 'All App Surfaces' },
+      { id: 'Screener', label: 'Screener' },
+      { id: 'Scatter Explorer', label: 'Scatter Explorer' },
+      { id: 'Player Dossier', label: 'Player Dossier' },
+      { id: 'Head-to-Head', label: 'Head-to-Head' },
+      { id: 'Mart Summary', label: 'Gold Mart Summary' },
+    ];
+    return surfaceDefs.map((s) => ({
+      ...s,
+      count:
+        s.id === 'all'
+          ? metrics.length
+          : metrics.filter((m) => m.usedIn?.some((u) => u.toLowerCase().includes(s.id.toLowerCase()))).length,
+    }));
+  }, [metrics]);
+
   // Filtered lists with complete cross-app field reference indexing
   const filteredMetrics = useMemo(() => {
     return metrics.filter((m) => {
       const matchesCategory = selectedCategory === 'all' || m.category === selectedCategory;
       if (!matchesCategory) return false;
+      const matchesSurface =
+        selectedSurface === 'all' ||
+        (m.usedIn && m.usedIn.some((u) => u.toLowerCase().includes(selectedSurface.toLowerCase())));
+      if (!matchesSurface) return false;
       const q = searchQuery.toLowerCase().trim();
       if (!q) return true;
       const matchesSearch =
@@ -92,9 +115,10 @@ export default function MetricsPage() {
         m.tags.some((t) => t.toLowerCase().includes(q));
       return matchesSearch;
     });
-  }, [metrics, selectedCategory, searchQuery]);
+  }, [metrics, selectedCategory, selectedSurface, searchQuery]);
 
   const filteredGraphs = useMemo(() => {
+    if (selectedSurface !== 'all') return [];
     if (selectedCategory !== 'all' && selectedCategory !== 'graphs') return [];
     const q = searchQuery.toLowerCase().trim();
     if (!q) return graphs;
@@ -105,7 +129,7 @@ export default function MetricsPage() {
         g.description.toLowerCase().includes(q) ||
         g.keyFeatures.some((f) => f.toLowerCase().includes(q))
     );
-  }, [graphs, selectedCategory, searchQuery]);
+  }, [graphs, selectedCategory, selectedSurface, searchQuery]);
 
   // Demo Pizza Slices for Interactive Preview
   const demoSlices = [
@@ -297,8 +321,49 @@ export default function MetricsPage() {
         })}
       </div>
 
+      {/* Tool / App Surface Filter */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.45rem',
+          flexWrap: 'wrap',
+          marginBottom: '2rem',
+        }}
+      >
+        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-dim)', textTransform: 'uppercase', marginRight: '0.35rem' }}>
+          Filter by Module:
+        </span>
+        {surfaces.map((surf) => {
+          const isActive = selectedSurface === surf.id;
+          return (
+            <button
+              key={surf.id}
+              type="button"
+              onClick={() => setSelectedSurface(surf.id)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.35rem 0.85rem',
+                borderRadius: '9999px',
+                border: isActive ? '1px solid #38bdf8' : '1px solid var(--border-subtle)',
+                background: isActive ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.03)',
+                color: isActive ? '#38bdf8' : 'var(--text-muted)',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <span>{surf.label}</span>
+              <span style={{ fontSize: '0.7rem', opacity: 0.75 }}>({surf.count})</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Interactive Visual Graph Preview Widget (Shown when viewing All or Graphs) */}
-      {(selectedCategory === 'all' || selectedCategory === 'graphs') && !searchQuery && (
+      {(selectedCategory === 'all' || selectedCategory === 'graphs') && selectedSurface === 'all' && !searchQuery && (
         <div
           style={{
             background: 'var(--bg-card)',
@@ -744,7 +809,7 @@ export default function MetricsPage() {
                       {m.aliases && m.aliases.length > 1 && (
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
                           <span style={{ color: 'var(--text-muted)' }}>Aliases:</span>
-                          {m.aliases.slice(0, 4).map((alias) => (
+                          {m.aliases.slice(0, 6).map((alias) => (
                             <span
                               key={alias}
                               style={{
@@ -889,6 +954,7 @@ export default function MetricsPage() {
             onClick={() => {
               setSearchQuery('');
               setSelectedCategory('all');
+              setSelectedSurface('all');
             }}
             style={{
               padding: '0.65rem 1.25rem',
